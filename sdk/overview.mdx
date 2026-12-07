@@ -1020,6 +1020,7 @@ The SDK provides typed exceptions for different error scenarios:
 | 401 | `AuthenticationError` | Invalid or revoked API key |
 | 403 | `PermissionDeniedError` | Access denied to resource, or `Inactive user`: the key belongs to a deactivated account |
 | 404 | `NotFoundError` | Resource doesn't exist |
+| 409 | `ConflictError` | Conflict with the current state, for example the organization's own Anthropic key could not be read (`billing.customer_key_unreadable`; contact support, do not retry) |
 | 422 | `UnprocessableEntityError` | Validation error |
 | 429 | `RateLimitError` | Too many requests |
 | ≥500 | `InternalServerError` | Server-side error |

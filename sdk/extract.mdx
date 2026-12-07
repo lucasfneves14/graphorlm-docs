@@ -1875,11 +1875,13 @@ Use the `raw_json` field to debug extraction issues:
 |------------|-------------|-------------|
 | `BadRequestError` | 400 | Invalid parameters or malformed schema; `chat.folder_scope_empty` when a folder in `folders` holds no source |
 | `AuthenticationError` | 401 | Invalid or revoked API key |
+| `APIStatusError` (Python) / `APIError` (TypeScript) | 402 | `billing.insufficient_credits`: not enough credits to record the extraction; add credits before trying again; not retryable |
 | `PermissionDeniedError` | 403 | Access denied to the specified project |
 | `NotFoundError` | 404 | File not found or no parsing history |
+| `ConflictError` | 409 | `billing.customer_key_unreadable`: the organization uses its own Anthropic key and that key could not be read; contact support to enter it again; never retried (`x-should-retry: false`) |
 | `UnprocessableEntityError` | 422 | `request.invalid`: no scope given, an invalid folder, the top level as a folder, or `folders` with `file_names` |
 | `RateLimitError` | 429 | Too many requests, please retry after waiting |
-| `InternalServerError` | ≥500 | Server-side processing error (`503 service.unavailable`: the folder scope could not be read; retry) |
+| `InternalServerError` | ≥500 | Server-side processing error (`503 service.unavailable`: the folder scope or the organization's Anthropic key setting could not be read; retry after `Retry-After`) |
 | `APIConnectionError` | N/A | Network connectivity issues |
 | `APITimeoutError` | N/A | Request timed out |
 | `FolderScopeNotAppliedError` | N/A | `folders` was passed and the API did not apply the scope; the result is withheld |
