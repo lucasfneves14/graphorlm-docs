@@ -115,7 +115,7 @@ The endpoint returns a JSON array of source objects. Each object includes file m
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `status` | string | Current processing status (from backend): e.g. `New`, `Processing`, `Processed`, `Completed`, `Failed`, `Processing failed`, or `unknown` |
+| `status` | string | Current processing status (from backend): e.g. `New`, `Processing`, `Processed`, `Completed`, `Failed`, `Processing failed`, `Deleting`, `Delete failed`, or `unknown` |
 | `message` | string | Human-readable status message |
 | `file_id` | string | Unique identifier for the source (use for subsequent API calls) |
 | `file_name` | string | Display name of the source file or identifier |
@@ -139,6 +139,8 @@ The `status` field is returned with capitalisation as stored in the backend (e.g
 | `Completed` | "Source processed successfully" | Ready for ask, extract, retrieve, and get elements |
 | `Failed` | "Source processing failed" | Processing encountered an error; consider reprocessing |
 | `Processing failed` | "Source status: Processing failed" | Pipeline failed during processing |
+| `Deleting` | "Source is being deleted" | A [delete](/api-reference/sources/delete) was accepted and runs in the background; the source is listed until it is gone. It is no longer used by ask, extract or retrieve |
+| `Delete failed` | "Source deletion failed" | The delete did not finish; send the [delete](/api-reference/sources/delete) again, and contact support if it fails again |
 | `unknown` | "Source status: …" | Status could not be determined (e.g. when `status` is null) |
 
 ### File Source Types

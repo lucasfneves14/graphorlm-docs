@@ -74,7 +74,7 @@ The method returns a list of source objects. Each has:
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `status` | `str` | Current processing status (capitalized: e.g. `New`, `Processing`, `Processed`, `Completed`, `Failed`) |
+| `status` | `str` | Current processing status (capitalized: e.g. `New`, `Processing`, `Processed`, `Completed`, `Failed`, `Deleting`, `Delete failed`) |
 | `message` | `str` | Human-readable status message |
 | `file_id` | `str` | Unique identifier for the source (use for reprocess, get elements, delete, ask, extract) |
 | `file_name` | `str` | Display name of the source file or identifier |
@@ -97,6 +97,8 @@ Backend returns status with capital letters. Typical values:
 | `Processed` | Source has been processed (intermediate or final state) |
 | `Completed` | Ready for ask, extract, retrieve, and get elements |
 | `Failed` / `Processing failed` | Processing encountered an error; consider reprocessing |
+| `Deleting` | A [delete](/sdk/sources/delete) was accepted and runs in the background; the source is listed until it is gone. It is no longer used by ask, extract or retrieve |
+| `Delete failed` | The delete did not finish; call [delete](/sdk/sources/delete) again, and contact support if it fails again |
 | `unknown` | Status could not be determined |
 
 ### File Source Types

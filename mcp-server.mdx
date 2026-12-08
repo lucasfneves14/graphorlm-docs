@@ -265,7 +265,7 @@ The `method` parameter controls the partitioning strategy: `auto`, `fast`, `bala
 | `list_sources` | — | `file_ids`, `folder`, `recursive` | list of sources with metadata, each with its `folder` |
 | `reprocess` | `file_id` | `method` | `build_id` |
 | `get_elements` | `file_id` | `page`, `page_size`, `suppress_img_base64`, `type`, `page_numbers`, `elementsToRemove` | paginated elements |
-| `delete_source` | `file_id` | — | confirmation |
+| `delete_source` | `file_id` | — | confirmation; from `graphor-mcp` 0.26.0 it does not wait for the delete: status `deleting` means the source is still being deleted (`list_sources` shows it as `Deleting` until it is gone) |
 
 ### Chat, Extraction & RAG
 

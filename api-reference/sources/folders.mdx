@@ -404,7 +404,7 @@ curl -X POST https://sources.graphorlm.com/delete-folder \
 |--------|------|-------------|
 | `422` | `request.invalid` | An invalid path, or the top level |
 | `404` | `folder.not_found` | No such folder. After an earlier attempt, it may mean that attempt worked |
-| `409` | `folder.not_empty` | The folder, or a folder below it, holds a source |
+| `409` | `folder.not_empty` | The folder, or a folder below it, holds a source, including one still being deleted or whose delete failed. After a [delete](/api-reference/sources/delete) that answered `202`, list the sources and try again once they are gone |
 | `409` | `folder.uploads_pending` | The folder holds no stored source yet, but uploads into it are on their way; try again once they are stored |
 | `503` | `service.unavailable` | Temporarily unavailable. The change may have been saved: list the folders before repeating |
 
@@ -527,7 +527,7 @@ A `5xx` answer may also carry a `reference` to quote to support. A JSON body tha
 | `folder.into_itself` | `400` | A rename into the folder's own subtree | Choose another target |
 | `folder.path_too_long` | `400` | A rename would make a path inside the folder too deep or too long | Choose a shorter name or another place |
 | `folder.exists` | `409` | The target folder already exists | Send `merge: true`, or choose another name |
-| `folder.not_empty` | `409` | Delete of a folder that holds a source | Move or delete its sources first |
+| `folder.not_empty` | `409` | Delete of a folder that holds a source, including one still being deleted | Move or delete its sources first; after a delete that answered `202`, try again once the sources are no longer listed |
 | `folder.uploads_pending` | `409` | Delete of a folder whose only content is uploads not stored yet | Try again once they are stored |
 | `folder.too_many` | `409` | The project has too many folders | Delete or remove folders first |
 | `chat.folder_scope_empty` | `400` | Ask, extract or retrieve scoped to a folder that holds no source | Remove that folder from `folders`, or ingest into it |

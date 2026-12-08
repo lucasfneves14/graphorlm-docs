@@ -3,7 +3,9 @@ title: 'Delete Source'
 description: 'Remove documents from your project via the Graphor REST API'
 ---
 
-The Delete Source endpoint allows you to permanently remove documents from your Graphor project using the REST API. This endpoint provides a secure way to clean up your document collection and remove all associated data including parsed elements (partitions), embeddings, and metadata.
+The Delete Source endpoint permanently removes a source from your Graphor project: its parsed elements (partitions), chunks, embeddings and metadata. Stored files (the uploaded file, its converted copy and cached page screenshots) are not removed.
+
+The delete runs in the background. By default the request waits up to about two minutes for it to finish: it answers `200` with `status: "success"` when the source is gone, and `202` with `status: "deleting"` when it is still being deleted. Always check `status` in the body, not only the HTTP code. See [Waiting for the delete](#waiting-for-the-delete).
 
 ## Endpoint Overview
 
@@ -35,11 +37,12 @@ This endpoint requires authentication using an API token. You must include your 
 
 ### Request Body
 
-The request must be sent as JSON with the following field:
+The request must be sent as JSON with the following fields:
 
 | Field | Type | Description | Required |
 |-------|------|-------------|----------|
 | `file_id` | string | Unique identifier of the source to delete | Yes |
+| `wait` | boolean | Default `true`: wait up to about two minutes for the source to be gone before answering. `false` answers `202` with `status: "deleting"` at once. See [Waiting for the delete](#waiting-for-the-delete) | No |
 
 You can obtain `file_id` from [List sources](/api-reference/sources/list) or from [Get build status](/api-reference/sources/upload#get-build-status) after an ingestion completes.
 
@@ -49,9 +52,15 @@ You can obtain `file_id` from [List sources](/api-reference/sources/list) or fro
   <Accordion icon="warning" title="Permanent Deletion">
     **Warning**: This operation is irreversible
     
-    - All document content and metadata will be permanently removed
-    - Associated partition nodes and embeddings will be deleted
+    - The source, its partitions, chunks, embeddings and metadata are permanently removed
+    - Stored files (the uploaded file, its converted copy and cached page screenshots) are not removed
     - No backup or recovery options are available
+  </Accordion>
+
+  <Accordion icon="hourglass" title="Deletes run in the background">
+    - From the moment the delete is accepted, the source is no longer used to answer ask, extract or retrieve requests
+    - Until it is gone, [List sources](/api-reference/sources/list) shows it with status `Deleting`
+    - A `202` answer is not an error: the delete goes on without another request
   </Accordion>
   
   <Accordion icon="fingerprint" title="Using file_id">
@@ -73,7 +82,7 @@ You can obtain `file_id` from [List sources](/api-reference/sources/list) or fro
 
 ## Response Format
 
-### Success Response (200 OK)
+### Source deleted (200 OK)
 
 ```json
 {
@@ -86,16 +95,97 @@ You can obtain `file_id` from [List sources](/api-reference/sources/list) or fro
 }
 ```
 
+### Still being deleted (202 Accepted)
+
+The same body, with `status: "deleting"`. The delete goes on in the background: do not send it again, follow it with [List sources](/api-reference/sources/list) (see [After a 202](#after-a-202)).
+
+```json
+{
+  "status": "deleting",
+  "message": "Source is being deleted; list the sources to follow it",
+  "file_id": "file_abc123",
+  "file_name": "document.pdf",
+  "project_id": "550e8400-e29b-41d4-a716-446655440000",
+  "project_name": "My Project"
+}
+```
+
 ### Response Fields
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `status` | string | Deletion result (typically "success") |
-| `message` | string | Human-readable confirmation message |
-| `file_id` | string | Unique identifier for the deleted source |
-| `file_name` | string | Name of the deleted file |
-| `project_id` | string | UUID of the project the file was removed from |
+| `status` | string | `success` when the source is gone (`200`); `deleting` when it is still being deleted (`202`) |
+| `message` | string | Human-readable result message |
+| `file_id` | string | Unique identifier of the source |
+| `file_name` | string | Name of the source |
+| `project_id` | string | UUID of the project |
 | `project_name` | string | Name of the project |
+
+A `file_id` that matches no source of the project answers `200` with `status: "success"` and `message: "Source not found"`; nothing is deleted.
+
+## Waiting for the delete
+
+A delete is accepted at once and runs in the background. The deletes of one project run one after another, in the order they were requested.
+
+| `wait` | What the request does | Answer |
+|--------|-----------------------|--------|
+| `true` (default) | Waits up to about two minutes for the source to be gone | `200` with `status: "success"` when it is gone in time; otherwise `202` with `status: "deleting"` |
+| `false` | Does not wait | `202` with `status: "deleting"` |
+
+With the default wait, a `202` usually means one of these:
+
+- **Other deletes come first.** The project's deletes run in order, so a delete requested after many others (for example a large selection deleted in the web app) waits for them.
+- **The source is being processed.** The delete first stops the running build.
+- **The source is very large.** A source with tens of thousands of partitions can take several minutes to delete.
+- **Too many requests are already waiting.** The API then answers `202` at once instead of holding the request.
+- **A service update is under way.** Deletes can pause for up to about 15 minutes, then resume on their own.
+
+Set your HTTP client's timeout above two minutes (for example 150 seconds) when you use the default wait, or send `wait: false` and follow the delete in the list.
+
+### After a 202
+
+The source stays in the project until the delete finishes:
+
+- **[List sources](/api-reference/sources/list)** shows it with status `Deleting` and the message `Source is being deleted`. When it is no longer listed, it is gone.
+- **`Delete failed`** (message `Source deletion failed`) means the delete did not finish. Send the delete again; if it fails again, contact support.
+- **Ask, extract and retrieve** no longer use it, from the moment the delete is accepted.
+- **Sending its link again** answers `409` with `code: "source.deleting"` until it is gone (see [Sending a link again](/api-reference/sources/upload#sending-a-link-again)).
+- **Uploading a file with the same name** stores the new file as `name (1).ext`: the name is still taken until the source is gone.
+- **[Delete an empty folder](/api-reference/sources/folders#delete-an-empty-folder)** answers `409` with `code: "folder.not_empty"` while the folder holds the source. List the sources and try again once they are gone.
+
+### Polling until the source is gone
+
+```python
+import time
+import requests
+
+API = "https://sources.graphorlm.com"
+HEADERS = {"Authorization": "Bearer grlm_your_api_token_here"}
+
+def delete_and_wait(file_id, max_wait_s=900):
+    response = requests.delete(
+        f"{API}/delete", headers=HEADERS, json={"file_id": file_id}, timeout=150
+    )
+    response.raise_for_status()
+    result = response.json()
+    if result["status"] == "success":
+        return result  # gone (or not found: see result["message"])
+
+    # 202, status "deleting": follow it in the list
+    deadline = time.monotonic() + max_wait_s
+    while time.monotonic() < deadline:
+        time.sleep(5)
+        listed = requests.get(
+            API, headers=HEADERS, params={"file_ids": file_id}, timeout=60
+        )
+        listed.raise_for_status()
+        sources = listed.json()
+        if not sources:
+            return {**result, "status": "success"}
+        if sources[0]["status"] == "Delete failed":
+            raise RuntimeError(f"Deleting {file_id} failed; delete it again")
+    raise TimeoutError(f"{file_id} is still being deleted")
+```
 
 ## Code Examples
 
@@ -114,7 +204,12 @@ const deleteSource = async (apiToken, fileId) => {
 
   if (response.ok) {
     const result = await response.json();
-    console.log('Deletion successful:', result);
+    if (result.status === 'deleting') {
+      // 202: still being deleted in the background; list the sources to follow it
+      console.log('Deletion in progress:', result.file_id);
+    } else {
+      console.log('Deletion successful:', result);
+    }
     return result;
   } else {
     const error = await response.text();
@@ -139,9 +234,10 @@ def delete_source(api_token, file_id):
         "Authorization": f"Bearer {api_token}",
         "Content-Type": "application/json"
     }
-    response = requests.delete(url, headers=headers, json={"file_id": file_id}, timeout=60)
+    # The default wait can take up to about two minutes
+    response = requests.delete(url, headers=headers, json={"file_id": file_id}, timeout=150)
     response.raise_for_status()
-    return response.json()
+    return response.json()  # check result["status"]: "success" or "deleting"
 
 # Usage - with confirmation prompt for safety
 def safe_delete_source(api_token, file_id):
@@ -171,6 +267,12 @@ curl -X DELETE https://sources.graphorlm.com/delete \
   -H "Authorization: Bearer grlm_your_api_token_here" \
   -H "Content-Type: application/json" \
   -d '{"file_id":"file_abc123"}'
+
+# Answer at once (202, status "deleting") and follow the delete in the list
+curl -X DELETE https://sources.graphorlm.com/delete \
+  -H "Authorization: Bearer grlm_your_api_token_here" \
+  -H "Content-Type: application/json" \
+  -d '{"file_id":"file_abc123","wait":false}'
 ```
 
 ## Error Responses
@@ -182,28 +284,28 @@ curl -X DELETE https://sources.graphorlm.com/delete \
 | `400` | Bad Request | Invalid request format or missing file_id |
 | `401` | Unauthorized | Invalid or revoked API token |
 | `403` | Forbidden | `Not authenticated` (no `Authorization: Bearer` header), or access denied to the specified project |
-| `404` | Not Found | File not found in the project |
+| `409` | `source.shared_build` | The source shares a version with another source and can't be deleted yet; contact support; not retryable (`x-should-retry: false`) |
+| `500` | `source.delete_failed` | The delete ran and failed; not retried automatically (`x-should-retry: false`). Send the delete again; if it fails again, contact support |
 | `500` | Internal Server Error | Server-side error during deletion |
 
 ### Error Response Format
 
+A refusal has a human-readable `detail`; the coded ones also carry a stable `code`. Use `code` in your program; the `detail` text can change.
+
 ```json
 {
-  "detail": "Source not found"
+  "detail": "Deleting this source failed. Delete it again; if it fails again, contact support.",
+  "code": "source.delete_failed"
 }
 ```
 
 ### Error Examples
 
 <AccordionGroup>
-  <Accordion icon="file-xmark" title="File Not Found (404)">
-    ```json
-    {
-      "detail": "Source not found"
-    }
-    ```
+  <Accordion icon="file-xmark" title="Source not found">
+    **Answer**: `200` with `status: "success"` and `message: "Source not found"`; nothing is deleted
     
-    **Cause**: The specified file doesn't exist in your project
+    **Cause**: No source of the project has this `file_id`
     
     **Solutions**:
     - Verify the exact `file_id` (obtain it from [List sources](/api-reference/sources/list) or [Get build status](/api-reference/sources/upload#get-build-status))
@@ -285,7 +387,7 @@ curl -X DELETE https://sources.graphorlm.com/delete \
     Before deleting documents that are currently processing:
     
     - Wait for processing to complete when possible
-    - Processing documents may be in an inconsistent state
+    - A delete first stops the source's running build, so it can answer `202` and finish later
     - Consider the impact on any dependent workflows
     - Monitor processing status using the [List Sources](/api-reference/sources/list) endpoint
   </Accordion>
@@ -360,12 +462,13 @@ def safe_batch_delete(api_token: str, file_ids: List[str], confirm_each: bool = 
             response = requests.delete(
                 "https://sources.graphorlm.com/delete",
                 headers={"Authorization": f"Bearer {api_token}", "Content-Type": "application/json"},
-                json={"file_id": file_id},
+                # Don't wait for each delete: they run in the background, in order
+                json={"file_id": file_id, "wait": False},
                 timeout=60
             )
-            if response.status_code == 200:
+            if response.ok:  # 202 with status "deleting" (or 200 if already gone)
                 results["successful"].append({"file_id": file_id, "result": response.json()})
-                print("  ✅ Deleted successfully")
+                print(f"  ✅ Accepted ({response.json()['status']})")
             else:
                 results["failed"].append({"file_id": file_id, "error": response.text})
                 print(f"  ❌ Failed: {response.text}")
@@ -374,7 +477,8 @@ def safe_batch_delete(api_token: str, file_ids: List[str], confirm_each: bool = 
             print(f"  ❌ Error: {e}")
         if i < len(file_ids):
             time.sleep(0.5)
-    print(f"\n🏁 Complete: {len(results['successful'])} successful, {len(results['failed'])} failed")
+    print(f"\n🏁 Complete: {len(results['successful'])} accepted, {len(results['failed'])} failed")
+    print("List the sources to follow the deletes: each is listed as 'Deleting' until it is gone")
     return results
 
 # Usage
@@ -648,13 +752,20 @@ result = manager.archive_by_criteria(
   </Accordion>
   
   <Accordion icon="clock" title="Deletion timeouts">
-    **Causes**: Large files, complex cleanup operations, or server load
+    **Causes**: The default wait holds the request for up to about two minutes, longer than some HTTP clients' timeout
+
+    **Solutions**:
+    - Set the request timeout above two minutes (150 seconds recommended), or send `wait: false`
+    - A request cut by your client's timeout was still accepted: list the sources before sending it again (the source is listed as `Deleting` until it is gone)
+    - Sending the delete again is safe: it does not start a second delete
+  </Accordion>
+
+  <Accordion icon="hourglass" title="A source stays Deleting">
+    **Causes**: Deletes queued before it in the project, a very large source, or a service update (deletes can pause for up to about 15 minutes)
     
     **Solutions**:
-    - Increase request timeout (60+ seconds recommended)
-    - Retry the operation after a short delay
-    - Contact support for persistent timeout issues
-    - Consider deleting files during off-peak hours
+    - Keep listing the sources: the delete resumes on its own and needs no new request
+    - A source listed as `Delete failed` needs a new delete request; if it fails again, contact support
   </Accordion>
   
   <Accordion icon="network-wired" title="Network connectivity">

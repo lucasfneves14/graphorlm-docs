@@ -203,7 +203,7 @@ Removes a folder and moves its sources and subfolders into the folder above it (
 
 ## Delete an empty folder
 
-Deletes a folder that holds no source, with the empty folders below it. Move or delete its sources first.
+Deletes a folder that holds no source, with the empty folders below it. Move or delete its sources first. A source still being deleted (listed as `Deleting`) or whose delete failed (`Delete failed`) counts: after a [delete](/sdk/sources/delete) that returned `status` `"deleting"`, this method raises `ConflictError` with code `folder.not_empty` until the source is gone, so list the sources and try again.
 
 <Tabs>
   <Tab title="Python">

@@ -111,7 +111,7 @@ Every ingest endpoint on this page takes an optional `folder`: the [folder](/api
 | `""` or `"/"` | the top level | the top level, also when the link is already a source (it is moved there) |
 | a path | that folder | that folder (a link that is already a source is moved there) |
 
-- **File names stay unique per project, whatever the folder.** A file uploaded into `Contracts/2026` with the same name as a source elsewhere is stored as `name (1).ext`.
+- **File names stay unique per project, whatever the folder.** A file uploaded into `Contracts/2026` with the same name as a source elsewhere is stored as `name (1).ext`. A source still being deleted keeps its name until it is gone.
 - **An invalid path** is refused before anything is stored: `400 request.invalid` on Ingest file and upload sessions, `422 request.invalid` on the JSON endpoints (see [Folder paths](/api-reference/sources/folders#folder-paths)).
 - **`503 service.unavailable`** means the target folder could not be recorded and nothing was started; retrying is safe.
 - **An upload session's folder is fixed when the session is created** and echoed in its response. If the folder is renamed or deleted before `complete`, the source is still stored at the path named at creation (which is created again if needed); [move it](/api-reference/sources/folders#move-sources) afterwards if you need to.
@@ -177,7 +177,7 @@ A link is matched to a source by its URL, exactly as stored (after the spaces at
 - **The latest request wins.** When several builds of one source run at the same time (sending the link twice, or a [reprocess](/api-reference/sources/process) while a refresh runs), the one requested last becomes the active version, whatever order they finish in. An earlier build that finishes after the later one is active ends `Completed` (or `Completed with errors`) with `searchable: false`, and the later one stays in use.
 - **A link to a file replaces the source.** When Ingest URL finds a file behind a link that is already a source, the source is replaced: the new one gets a new `file_id` and keeps the folder unless `folder` is given.
 - **A link is one kind of source.** A link added through one endpoint can't be refreshed through another (for example a GitHub link added with Ingest URL, then sent to Ingest GitHub), and a web page source whose link now serves a file can't be refreshed either. The request answers `409` with `code: "source.link_kind_changed"` and nothing starts: delete the source and add it again. If the same new link is sent to two endpoints at the same time, one source is created, and the other build fails with `error_code: "source.link_kind_changed"`.
-- **A source that is being deleted** answers `503` `service.unavailable` and nothing starts. Retry after `Retry-After`: once the delete has finished, the link is added as a new source.
+- **A source that is being deleted** answers `409` with `code: "source.deleting"` and nothing starts. Add the link again once the source is no longer [listed](/api-reference/sources/list): it is then added as a new source. A source whose delete failed (`Delete failed`) answers the same `409` until it is [deleted](/api-reference/sources/delete) again.
 
 ### Errors on the link endpoints
 
@@ -190,13 +190,14 @@ Errors carry `detail` (a message you can show, or for `422` the list of validati
 | `400` | `ingestion.invalid_link` | `The file at this link took too long to download.` | No: download the file yourself and use [Ingest file](#ingest-file) or [upload sessions](#upload-sessions) |
 | `400` | (none) | `File type '<ext>' is not supported. Allowed types: ...` | No |
 | `409` | `source.link_kind_changed` | `This link was added as a different kind of source. Delete it to add it again.` | No: delete the source and add it again (see [Sending a link again](#sending-a-link-again)) |
+| `409` | `source.deleting` | `This link is being deleted; add it again when it is gone.` | No: add it again once the source is no longer listed |
+| `409` | `source.deleting` | `Deleting this link failed; delete it again first.` | No: [delete](/api-reference/sources/delete) the source again, then add the link |
 | `413` | `ingestion.file_too_large` | `The file at this link is larger than 50 MB.` | No: use [Ingest file](#ingest-file) or [upload sessions](#upload-sessions) |
 | `422` | `request.invalid` | a validation error on `url` | No: correct the URL |
 | `503` | `service.unavailable` | `This link could not be checked right now. Try again shortly.` | Yes, after `Retry-After` |
 | `503` | `service.unavailable` | `Too many link downloads are running. Try again shortly.` | Yes, after `Retry-After` |
-| `503` | `service.unavailable` | `This feature is temporarily unavailable. Try again later.` (the source is being deleted) | Yes, after `Retry-After` |
 
-The `ingestion.invalid_link`, `ingestion.file_too_large` and `source.link_kind_changed` answers carry `x-should-retry: false`. The link `503`s carry `Retry-After: 30` and `x-should-retry: true`; nothing was stored, so repeating the request is safe. The `400`, `413` and the first two `503` answers come from Ingest URL only: GitHub and YouTube links are fetched during processing. The `409` and the `503` for a source being deleted come from all three endpoints.
+The `ingestion.invalid_link`, `ingestion.file_too_large`, `source.link_kind_changed` and `source.deleting` answers carry `x-should-retry: false`. The link `503`s carry `Retry-After: 30` and `x-should-retry: true`; nothing was stored, so repeating the request is safe. The `400`, `413` and the first two `503` answers come from Ingest URL only: GitHub and YouTube links are fetched during processing. The `409` answers come from all three endpoints.
 
 ### When a link fails during processing
 
@@ -438,7 +439,7 @@ When provided, `partition_method` controls how the document is parsed. If omitte
   </Accordion>
   <Accordion icon="file-signature" title="File name requirements">
     The file must have a valid filename with extension; the extension determines allowed processing.
-    If the project already has a source with that name, the file is stored as `name (1).ext` (the lowest free number) and the existing source is not changed. The stored name is the `file_name` in the build status.
+    If the project already has a source with that name (including one still being deleted), the file is stored as `name (1).ext` (the lowest free number) and the existing source is not changed. The stored name is the `file_name` in the build status.
   </Accordion>
 </AccordionGroup>
 
@@ -667,11 +668,11 @@ curl -X POST https://sources.graphorlm.com/ingest-url \
 |-------------|-------------|
 | `400` | Unsupported file type detected from a file URL, or invalid `enrichment`/`indexing` value (the response lists the valid values) |
 | `400` | `ingestion.invalid_link`: the link can't be fetched (its host is not public or does not resolve), or its file could not be downloaded or took too long to download; do not retry (see [Errors on the link endpoints](#errors-on-the-link-endpoints)) |
-| `409` | `source.link_kind_changed`: the link is already a source of another kind, or a web page source whose link now serves a file; delete the source to add it again; do not retry (see [Sending a link again](#sending-a-link-again)) |
+| `409` | `source.link_kind_changed`: the link is already a source of another kind, or a web page source whose link now serves a file; delete the source to add it again; do not retry (see [Sending a link again](#sending-a-link-again)); `source.deleting`: the link's source is being deleted, or its delete failed; add the link again once the source is gone, or delete it again first after a failed delete; do not retry |
 | `413` | `ingestion.file_too_large`: the file at the link is larger than 50 MB; do not retry |
 | `422` | Invalid `url` or invalid `folder` (`code: "request.invalid"`); see [What a link must look like](#what-a-link-must-look-like) |
 | `500` | Internal server error during URL processing |
-| `503` | `service.unavailable`: the link could not be checked right now, too many link downloads are running, the target folder could not be recorded, or the source is being deleted; nothing started; retry after `Retry-After` |
+| `503` | `service.unavailable`: the link could not be checked right now, too many link downloads are running, or the target folder could not be recorded; nothing started; retry after `Retry-After` |
 
 <Note>
   To ingest local files (PDF, DOCX, etc.), use [Ingest file](#ingest-file).
@@ -773,10 +774,10 @@ curl -X POST https://sources.graphorlm.com/ingest-github \
 | Status Code | Description |
 |-------------|-------------|
 | `400` | Invalid `enrichment` or `indexing` value (the response lists the valid values) |
-| `409` | `source.link_kind_changed`: the link is already a source of another kind; delete the source to add it again; do not retry (see [Sending a link again](#sending-a-link-again)) |
+| `409` | `source.link_kind_changed`: the link is already a source of another kind; delete the source to add it again; do not retry (see [Sending a link again](#sending-a-link-again)); `source.deleting`: the link's source is being deleted, or its delete failed; add the link again once the source is gone, or delete it again first after a failed delete; do not retry |
 | `422` | Invalid `url` (not a link on an accepted git host; see [What a link must look like](#what-a-link-must-look-like)) or invalid `folder` (`code: "request.invalid"`) |
 | `500` | Internal server error during GitHub processing |
-| `503` | `service.unavailable`: the target folder could not be recorded, or the source is being deleted; nothing started; retry |
+| `503` | `service.unavailable`: the target folder could not be recorded; nothing started; retry |
 
 <Note>
   Only **public** repositories are supported, on `github.com`, `gist.github.com`, `gitlab.com`, `bitbucket.org`, `gitea.com` or `codeberg.org`.
@@ -878,10 +879,10 @@ curl -X POST https://sources.graphorlm.com/ingest-youtube \
 | Status Code | Description |
 |-------------|-------------|
 | `400` | Invalid `enrichment` or `indexing` value (the response lists the valid values) |
-| `409` | `source.link_kind_changed`: the link is already a source of another kind; delete the source to add it again; do not retry (see [Sending a link again](#sending-a-link-again)) |
+| `409` | `source.link_kind_changed`: the link is already a source of another kind; delete the source to add it again; do not retry (see [Sending a link again](#sending-a-link-again)); `source.deleting`: the link's source is being deleted, or its delete failed; add the link again once the source is gone, or delete it again first after a failed delete; do not retry |
 | `422` | Invalid `url` (not a link to one YouTube video; see [What a link must look like](#what-a-link-must-look-like)) or invalid `folder` (`code: "request.invalid"`) |
 | `500` | Internal server error during YouTube processing |
-| `503` | `service.unavailable`: the target folder could not be recorded, or the source is being deleted; nothing started; retry |
+| `503` | `service.unavailable`: the target folder could not be recorded; nothing started; retry |
 
 <Note>
   The video must be **public**; transcripts/captions are downloaded and processed in the background.
