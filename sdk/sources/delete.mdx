@@ -3,7 +3,9 @@ title: 'Delete Source'
 description: 'Remove a source from your project using the Graphor SDK'
 ---
 
-The **`delete`** method (same name as the API endpoint) permanently removes a source from your project. You must pass the source's **`file_id`** (from [list](/sdk/sources/list) or [get build status](/sdk/sources/upload#get-build-status)). The operation is irreversible and removes all associated data including partition nodes and metadata.
+The **`delete`** method (same name as the API endpoint) permanently removes a source from your project. You must pass the source's **`file_id`** (from [list](/sdk/sources/list) or [get build status](/sdk/sources/upload#get-build-status)). The operation is irreversible and removes the source's partitions, chunks, embeddings and metadata. Stored files (the uploaded file, its converted copy and cached page screenshots) are not removed.
+
+The delete runs in the background. By default the method waits up to about two minutes for it to finish: `status` is `"success"` when the source is gone, and `"deleting"` when it is still being deleted (the API answered `202`). Always check `status`. See [Waiting for the delete](#waiting-for-the-delete).
 
 ## Method overview
 
@@ -23,6 +25,7 @@ The **`delete`** method (same name as the API endpoint) permanently removes a so
     ```python
     client.sources.delete(
         file_id: str,                    # Required
+        wait: bool = True,               # Optional: wait up to about two minutes
         timeout: float | None = None
     ) -> SourceDeleteResponse
     ```
@@ -30,7 +33,8 @@ The **`delete`** method (same name as the API endpoint) permanently removes a so
   <Tab title="TypeScript">
     ```typescript
     await client.sources.delete({
-      fileId: string,                    // Required
+      file_id: string,                   // Required
+      wait?: boolean,                    // Optional: default true
     }): Promise<SourceDeleteResponse>
     ```
   </Tab>
@@ -43,14 +47,20 @@ The **`delete`** method (same name as the API endpoint) permanently removes a so
     | Parameter | Type | Description | Required |
     |-----------|------|-------------|----------|
     | `file_id` | `str` | Unique identifier of the source to delete | Yes |
+    | `wait` | `bool` | Default `True`: wait up to about two minutes for the source to be gone. `False` returns at once with `status` `"deleting"`. See [Waiting for the delete](#waiting-for-the-delete) | No |
     | `timeout` | `float` | Request timeout in seconds | No |
   </Tab>
   <Tab title="TypeScript">
     | Parameter | Type | Description | Required |
     |-----------|------|-------------|----------|
-    | `fileId` | `string` | Unique identifier of the source to delete | Yes |
+    | `file_id` | `string` | Unique identifier of the source to delete | Yes |
+    | `wait` | `boolean` | Default `true`: wait up to about two minutes for the source to be gone. `false` returns at once with `status` `'deleting'`. See [Waiting for the delete](#waiting-for-the-delete) | No |
   </Tab>
 </Tabs>
+
+<Note>
+  `wait` needs Python `graphor` 0.29.0 or later, or TypeScript `graphor` 0.26.0 or later. Older versions send no `wait`, so the delete uses the default wait; to send `wait: false` with them, pass it as an extra body field (`extra_body={"wait": False}` in Python). A `status` of `"deleting"` can come with any version.
+</Note>
 
 ## Important considerations
 
@@ -58,9 +68,15 @@ The **`delete`** method (same name as the API endpoint) permanently removes a so
   <Accordion icon="warning" title="Permanent deletion">
     **Warning**: This operation is irreversible.
     
-    - All document content and metadata are permanently removed
-    - Associated partition nodes and embeddings are deleted
+    - The source, its partitions, chunks, embeddings and metadata are permanently removed
+    - Stored files (the uploaded file, its converted copy and cached page screenshots) are not removed
     - No backup or recovery is available
+  </Accordion>
+
+  <Accordion icon="hourglass" title="Deletes run in the background">
+    - From the moment the delete is accepted, the source is no longer used by ask, extract or retrieve
+    - Until it is gone, [list](/sdk/sources/list) returns it with status `Deleting`
+    - A `status` of `"deleting"` is not an error: the delete goes on without another call
   </Accordion>
   
   <Accordion icon="fingerprint" title="Using file_id">
@@ -76,12 +92,101 @@ The method returns a response object with:
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `status` | `str` | Deletion result (e.g. "success") |
-| `message` | `str` | Human-readable confirmation |
-| `file_id` | `str` | Identifier of the deleted source |
-| `file_name` | `str` | Name of the deleted file |
+| `status` | `str` | `"success"` when the source is gone; `"deleting"` when it is still being deleted |
+| `message` | `str` | Human-readable result message |
+| `file_id` | `str` | Identifier of the source |
+| `file_name` | `str` | Name of the source |
 | `project_id` | `str` | UUID of the project |
 | `project_name` | `str` | Name of the project |
+
+A `file_id` that matches no source of the project returns `status` `"success"` with `message` `"Source not found"`; nothing is deleted and no error is raised.
+
+## Waiting for the delete
+
+A delete is accepted at once and runs in the background. The deletes of one project run one after another, in the order they were requested.
+
+| `wait` | What the call does | `status` |
+|--------|--------------------|----------|
+| `True` / `true` (default) | Waits up to about two minutes for the source to be gone | `"success"` when it is gone in time; otherwise `"deleting"` |
+| `False` / `false` | Does not wait | `"deleting"` |
+
+With the default wait, `"deleting"` usually means one of these:
+
+- **Other deletes come first.** A delete requested after many others in the same project (for example a large selection deleted in the web app) waits for them.
+- **The source is being processed.** The delete first stops the running build.
+- **The source is very large.** A source with tens of thousands of partitions can take several minutes to delete.
+- **Too many requests are already waiting.** The API then answers at once instead of holding the request.
+- **A service update is under way.** Deletes can pause for up to about 15 minutes, then resume on their own.
+
+The SDKs' default request timeout (10 minutes) covers the wait. If you set a shorter timeout, keep it above two minutes or pass `wait=False`.
+
+### After "deleting"
+
+The source stays in the project until the delete finishes:
+
+- **[list](/sdk/sources/list)** returns it with status `Deleting`. When it is no longer listed, it is gone.
+- **`Delete failed`** means the delete did not finish. Call `delete` again; if it fails again, contact support.
+- **Ask, extract and retrieve** no longer use it, from the moment the delete is accepted.
+- **Ingesting its link again** raises `ConflictError` (409) with code `source.deleting` until it is gone (see [Sending a link again](/sdk/sources/upload#sending-a-link-again)).
+- **Uploading a file with the same name** stores the new file as `name (1).ext`: the name is still taken until the source is gone.
+- **[`delete_folder`](/sdk/sources/folders#delete-an-empty-folder)** (`deleteFolder`) raises `ConflictError` (409) with code `folder.not_empty` while the folder holds the source. List the sources and try again once they are gone.
+
+### Polling until the source is gone
+
+<Tabs>
+  <Tab title="Python">
+    ```python
+    import time
+    from graphor import Graphor
+
+    client = Graphor()
+
+    def delete_and_wait(file_id: str, max_wait_s: float = 900) -> bool:
+        result = client.sources.delete(file_id=file_id)
+        if result.status == "success":
+            return True  # gone (or not found: see result.message)
+
+        # "deleting": follow it in the list
+        deadline = time.monotonic() + max_wait_s
+        while time.monotonic() < deadline:
+            time.sleep(5)
+            sources = client.sources.list(file_ids=[file_id])
+            if not sources:
+                return True
+            if sources[0].status == "Delete failed":
+                raise RuntimeError(f"Deleting {file_id} failed; delete it again")
+        return False  # still being deleted
+
+    delete_and_wait("file_abc123")
+    ```
+  </Tab>
+  <Tab title="TypeScript">
+    ```typescript
+    import Graphor from 'graphor';
+
+    const client = new Graphor();
+
+    async function deleteAndWait(fileId: string, maxWaitMs = 900_000): Promise<boolean> {
+      const result = await client.sources.delete({ file_id: fileId });
+      if (result.status === 'success') return true; // gone (or not found: see result.message)
+
+      // 'deleting': follow it in the list
+      const deadline = Date.now() + maxWaitMs;
+      while (Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+        const sources = await client.sources.list({ file_ids: [fileId] });
+        if (sources.length === 0) return true;
+        if (sources[0].status === 'Delete failed') {
+          throw new Error(`Deleting ${fileId} failed; delete it again`);
+        }
+      }
+      return false; // still being deleted
+    }
+
+    await deleteAndWait('file_abc123');
+    ```
+  </Tab>
+</Tabs>
 
 ## Code examples
 
@@ -97,8 +202,10 @@ The method returns a response object with:
 
     result = client.sources.delete(file_id=file_id)
 
-    print(f"Status: {result.status}")
-    print(f"Deleted: {result.file_name}")
+    if result.status == "deleting":
+        print(f"Still being deleted in the background: {result.file_name}")
+    else:
+        print(f"Deleted: {result.file_name}")
     ```
   </Tab>
   <Tab title="TypeScript">
@@ -106,10 +213,13 @@ The method returns a response object with:
     const client = new Graphor();
     const fileId = 'file_abc123';
 
-    const result = await client.sources.delete({ fileId });
+    const result = await client.sources.delete({ file_id: fileId });
 
-    console.log('Status:', result.status);
-    console.log('Deleted:', result.file_name);
+    if (result.status === 'deleting') {
+      console.log('Still being deleted in the background:', result.file_name);
+    } else {
+      console.log('Deleted:', result.file_name);
+    }
     ```
   </Tab>
 </Tabs>
@@ -134,7 +244,7 @@ The method returns a response object with:
   <Tab title="TypeScript">
     ```typescript
     async function deleteDocument(fileId: string) {
-      const result = await client.sources.delete({ fileId });
+      const result = await client.sources.delete({ file_id: fileId });
       console.log('Deleted:', result.file_name);
       return result;
     }
@@ -187,7 +297,7 @@ Verify the source exists (by `file_id`) before deleting:
     }
     const info = sources.find((s) => s.file_id === fileId)!;
     console.log(`Source to delete: ${info.file_name} (${info.file_id})`);
-    const result = await client.sources.delete({ fileId });
+    const result = await client.sources.delete({ file_id: fileId });
     console.log('Success:', result.message);
     ```
   </Tab>
@@ -200,10 +310,13 @@ Verify the source exists (by `file_id`) before deleting:
     ```python
     try:
         result = client.sources.delete(file_id="file_abc123")
-        print(f"Deleted: {result.file_name}")
+        print(f"{result.status}: {result.message}")  # "success" or "deleting"
         
-    except graphor.NotFoundError as e:
-        print(f"File not found: {e}")
+    except graphor.ConflictError as e:
+        print(f"Can't be deleted yet (source.shared_build), contact support: {e}")
+
+    except graphor.InternalServerError as e:
+        print(f"Delete failed (for example source.delete_failed); delete it again: {e}")
         
     except graphor.BadRequestError as e:
         print(f"Invalid request: {e}")
@@ -231,11 +344,13 @@ Verify the source exists (by `file_id`) before deleting:
     const client = new Graphor();
 
     try {
-      const result = await client.sources.delete({ fileId: 'file_abc123' });
-      console.log(`Deleted: ${result.file_name}`);
+      const result = await client.sources.delete({ file_id: 'file_abc123' });
+      console.log(`${result.status}: ${result.message}`); // 'success' or 'deleting'
     } catch (err) {
-      if (err instanceof Graphor.NotFoundError) {
-        console.log(`File not found: ${err.message}`);
+      if (err instanceof Graphor.ConflictError) {
+        console.log(`Can't be deleted yet (source.shared_build), contact support: ${err.message}`);
+      } else if (err instanceof Graphor.InternalServerError) {
+        console.log(`Delete failed (for example source.delete_failed); delete it again: ${err.message}`);
       } else if (err instanceof Graphor.BadRequestError) {
         console.log(`Invalid request: ${err.message}`);
       } else if (err instanceof Graphor.AuthenticationError) {
@@ -321,7 +436,7 @@ Delete multiple files with safety checks:
       };
       for (const fileId of fileIds) {
         try {
-          await client.sources.delete({ fileId });
+          await client.sources.delete({ file_id: fileId });
           results.successful.push({ fileId });
         } catch (err) {
           const message = err instanceof Graphor.APIError ? err.message : String(err);
@@ -379,7 +494,7 @@ Delete multiple files concurrently:
 
     async function deleteSingle(fileId: string) {
       try {
-        const result = await client.sources.delete({ fileId });
+        const result = await client.sources.delete({ file_id: fileId });
         return { fileId, status: 'success' as const, message: result.message };
       } catch (err) {
         const message = err instanceof Graphor.APIError ? err.message : String(err);
@@ -493,7 +608,7 @@ Automatically clean up sources that failed processing:
 
       for (const source of failedSources) {
         try {
-          await client.sources.delete({ fileId: source.file_id });
+          await client.sources.delete({ file_id: source.file_id });
           deleted.push(source.file_name);
           console.log(`Deleted: ${source.file_name}`);
         } catch (err) {
@@ -676,7 +791,7 @@ A complete class for managing document lifecycle:
           }
         }
         try {
-          const result = await this.client.sources.delete({ fileId });
+          const result = await this.client.sources.delete({ file_id: fileId });
           return { success: true, fileName: result.file_name, message: result.message };
         } catch (err) {
           if (err instanceof Graphor.NotFoundError) {
@@ -951,7 +1066,7 @@ Test deletions before executing them:
 
       for (const source of candidates) {
         try {
-          await client.sources.delete({ fileId: source.file_id });
+          await client.sources.delete({ file_id: source.file_id });
           deleted.push(source.file_name);
           console.log(`Archived: ${source.file_name}`);
         } catch (err) {
@@ -994,9 +1109,9 @@ Test deletions before executing them:
 | `BadRequestError` | 400 | Invalid request format or missing file name |
 | `AuthenticationError` | 401 | Invalid or revoked API key |
 | `PermissionDeniedError` | 403 | Access denied to the specified project |
-| `NotFoundError` | 404 | Source not found for the given file_id |
+| `ConflictError` | 409 | `source.shared_build`: the source shares a version with another source and can't be deleted yet; contact support; never retried (`x-should-retry: false`) |
 | `RateLimitError` | 429 | Too many requests, please retry after waiting |
-| `InternalServerError` | ≥500 | Server-side error during deletion |
+| `InternalServerError` | ≥500 | Server-side error during deletion (`500 source.delete_failed`: the delete ran and failed; never retried automatically; call `delete` again, and contact support if it fails again) |
 | `APIConnectionError` | N/A | Network connectivity issues |
 | `APITimeoutError` | N/A | Request timed out |
 
@@ -1022,7 +1137,7 @@ Verify the source exists (by `file_id`) before deleting:
     const sources = await client.sources.list();
     const fileIds = sources.map((s) => s.file_id);
     if (fileIds.includes(fileId)) {
-      await client.sources.delete({ fileId });
+      await client.sources.delete({ file_id: fileId });
     } else {
       console.log('Source not found');
     }
@@ -1070,7 +1185,7 @@ Verify the source exists (by `file_id`) before deleting:
     const client = new Graphor({ maxRetries: 3 }); // Automatic retries for transient errors
 
     try {
-      const result = await client.sources.delete({ fileId: 'file_abc123' });
+      const result = await client.sources.delete({ file_id: 'file_abc123' });
     } catch (err) {
       if (err instanceof Graphor.NotFoundError) {
         // Don't retry - file doesn't exist
@@ -1085,7 +1200,9 @@ Verify the source exists (by `file_id`) before deleting:
 ## Troubleshooting
 
 <AccordionGroup>
-  <Accordion icon="file-xmark" title="Source not found (404)">
+  <Accordion icon="file-xmark" title="Source not found">
+    **Answer**: `status` `"success"` with `message` `"Source not found"`; nothing is deleted.
+
     **Causes**: Source doesn't exist for the given `file_id`, wrong `file_id`, or already deleted.
 
     **Solutions**:
@@ -1104,7 +1221,7 @@ Verify the source exists (by `file_id`) before deleting:
     ```typescript
     const sources = await client.sources.list();
     for (const s of sources) {
-      console.log(s.fileId, s.fileName);
+      console.log(s.file_id, s.file_name);
     }
     ```
   </Tab>
@@ -1121,24 +1238,29 @@ Verify the source exists (by `file_id`) before deleting:
   </Accordion>
   
   <Accordion icon="clock" title="Deletion timeouts">
-    **Causes**: Large files, complex cleanup operations, or server load
+    **Causes**: The default wait holds the call for up to about two minutes; a client timeout below that cuts it
     
     **Solutions**:
-    - Increase request timeout
+    - Keep the request timeout above two minutes (the default is 10 minutes), or pass `wait=False` (`wait: false`)
+    - A call cut by a timeout was still accepted: the source is listed as `Deleting` until it is gone, and calling `delete` again does not start a second delete
 
 <Tabs>
   <Tab title="Python">
     ```python
-    client = Graphor(timeout=120.0)
+    client = Graphor(timeout=180.0)
     # Or per-request
-    client.with_options(timeout=120.0).sources.delete(file_id=file_id)
+    client.with_options(timeout=180.0).sources.delete(file_id=file_id)
+    # Or don't wait at all
+    client.sources.delete(file_id=file_id, wait=False)
     ```
   </Tab>
   <Tab title="TypeScript">
     ```typescript
-    const client = new Graphor({ timeout: 120 * 1000 });
+    const client = new Graphor({ timeout: 180 * 1000 });
     // Or per-request
-    await client.sources.delete({ fileId }, { timeout: 120 * 1000 });
+    await client.sources.delete({ file_id: fileId }, { timeout: 180 * 1000 });
+    // Or don't wait at all
+    await client.sources.delete({ file_id: fileId, wait: false });
     ```
   </Tab>
 </Tabs>

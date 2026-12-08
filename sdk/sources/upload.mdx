@@ -351,7 +351,7 @@ To make a parse-only source searchable later without re-parsing it, use the [Ind
     **Maximum file size**: 200 MB per file (Python `graphor` 0.27.0+, TypeScript `graphor` 0.24.0+). Older versions: about 32 MB.
   </Accordion>
   <Accordion icon="file-signature" title="File name">
-    If the project already has a source with that name, the file is stored as `name (1).ext` (the lowest free number) and the existing source is not changed. The stored name is the `file_name` in the build status.
+    If the project already has a source with that name (including one still being deleted), the file is stored as `name (1).ext` (the lowest free number) and the existing source is not changed. The stored name is the `file_name` in the build status.
   </Accordion>
 </AccordionGroup>
 
@@ -904,7 +904,7 @@ Sending a link that is already a source refreshes that source: it keeps its `fil
 - **The latest request wins.** When several builds of one source run at the same time (sending the link twice, or a [reprocess](/sdk/sources/process) while a refresh runs), the one requested last becomes the active version, whatever order they finish in. An earlier build that finishes after the later one is active ends `Completed` with `searchable` `false`.
 - **A link to a file replaces the source.** When `ingest_url` finds a file behind a link that is already a source, the source is replaced: the new one gets a new `file_id` and keeps the folder unless `folder` is given.
 - **A link is one kind of source.** A link added with one method can't be refreshed with another (for example a GitHub link added with `ingest_url`, then sent to `ingest_github`), and a web page source whose link now serves a file can't be refreshed either: the method raises `ConflictError` (409) with code `source.link_kind_changed` and nothing starts. Delete the source and add it again. If the same new link is sent to two methods at the same time, one source is created, and the other build fails with `error_code` `source.link_kind_changed`.
-- **A source that is being deleted** raises `InternalServerError` (503) with code `service.unavailable`, and nothing starts. Retry after `Retry-After`: once the delete has finished, the link is added as a new source.
+- **A source that is being deleted** raises `ConflictError` (409) with code `source.deleting`, and nothing starts. Ingest the link again once the source is no longer [listed](/sdk/sources/list): it is then added as a new source. A source whose delete failed (`Delete failed`) raises the same error until it is [deleted](/sdk/sources/delete) again.
 
 <Tabs>
   <Tab title="Python">
@@ -953,7 +953,7 @@ Every ingest method takes an optional `folder`: the [folder](/sdk/sources/folder
 | `""` or `"/"` | the top level | the top level, also when the link is already a source (it is moved there) |
 | a path | that folder | that folder (a link that is already a source is moved there) |
 
-- **File names stay unique per project, whatever the folder**: a file with the same name as a source elsewhere is stored as `name (1).ext`.
+- **File names stay unique per project, whatever the folder**: a file with the same name as a source elsewhere is stored as `name (1).ext`. A source still being deleted keeps its name until it is gone.
 - **An invalid path** raises `BadRequestError` (400) on `ingest_file` and `UnprocessableEntityError` (422) on the link methods, with code `request.invalid`, before anything is stored.
 - **Large files** go through an upload session, whose folder is fixed when the session is created. If the folder is renamed or deleted before the upload finishes, the source is still stored at the path you passed.
 - **`reprocess` keeps the source's folder**; use [`move`](/sdk/sources/folders#move-sources) to change it.
@@ -1103,7 +1103,7 @@ The link methods (`ingest_url`, `ingest_github`, `ingest_youtube`) check the URL
 | `APIStatusError` (Python), `APIError` (TypeScript) | 413 | `ingestion.file_too_large` | `ingest_url` only: the file at the link is larger than 50 MB | No: use `ingest_file` |
 | `ConflictError` | 409 | `source.link_kind_changed` | The link is already a source of another kind, or a web page source whose link now serves a file (see [Sending a link again](#sending-a-link-again)); nothing started | No: delete the source and add it again |
 | `InternalServerError` | 503 | `service.unavailable` | `ingest_url` only: the link could not be checked right now, or too many link downloads are running; nothing was stored | Yes, after `Retry-After` (30 seconds) |
-| `InternalServerError` | 503 | `service.unavailable` | The link is a source that is being deleted; nothing started | Yes, after `Retry-After` (30 seconds) |
+| `ConflictError` | 409 | `source.deleting` | The link's source is being deleted, or its delete failed; nothing started | No: ingest it again once the source is no longer listed (after a failed delete, delete it again first) |
 
 See the [REST API reference](/api-reference/sources/upload#links) for the exact messages.
 
@@ -1115,10 +1115,10 @@ See the [REST API reference](/api-reference/sources/upload#links) for the exact 
 | `AuthenticationError` | 401 | Invalid or revoked API key |
 | `PermissionDeniedError` | 403 | Access denied to the specified project, or `Inactive user`: the key belongs to a deactivated account (do not retry) |
 | `NotFoundError` | 404 | Project or source not found |
-| `ConflictError` | 409 | A link that is already a source of another kind on `ingest_url`, `ingest_github` or `ingest_youtube` (`source.link_kind_changed`); do not retry |
+| `ConflictError` | 409 | A link that is already a source of another kind on `ingest_url`, `ingest_github` or `ingest_youtube` (`source.link_kind_changed`), or a link whose source is being deleted (`source.deleting`); do not retry |
 | `UnprocessableEntityError` | 422 | An invalid `url` or `folder` on `ingest_url`, `ingest_github` or `ingest_youtube` |
 | `RateLimitError` | 429 | Too many requests, please retry after waiting |
-| `InternalServerError` | ≥500 | Server-side processing error (`503 service.unavailable`: the target folder could not be recorded, a link could not be checked or downloaded right now, the link's source is being deleted, or the API key could not be checked; nothing started; retry after `Retry-After`) |
+| `InternalServerError` | ≥500 | Server-side processing error (`503 service.unavailable`: the target folder could not be recorded, a link could not be checked or downloaded right now, or the API key could not be checked; nothing started; retry after `Retry-After`) |
 | `APIConnectionError` | N/A | Network connectivity issues |
 | `APITimeoutError` | N/A | Request timed out |
 | `FolderScopeNotAppliedError` | N/A | `folder` was passed for a large file and the API did not confirm it; nothing was uploaded |
