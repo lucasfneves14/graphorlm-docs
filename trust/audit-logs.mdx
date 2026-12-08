@@ -2,7 +2,7 @@
 title: Audit Logs
 description: "What customer-visible activity logs are available today, what is on the roadmap, and how to request a specific audit query in the interim."
 effective_from: "2026-06-21"
-last_updated: "2026-06-21"
+last_updated: "2026-12-08"
 ---
 
 ## The current surface (honest)
@@ -15,12 +15,12 @@ This page is the canonical record so SI reviewers do not have to infer what is a
 
 | Surface | Where it lives | What you can see | How to access |
 |---------|---------------|------------------|----------------|
-| **API token last-used metadata** (per [Tenant Isolation §2](/trust/tenant-isolation#2-api-tokens)) | Project settings → API Tokens | The `last_used_at` timestamp and `last_used_ip` for each token. Indicates which tokens are active and from which source IP they were last used. Helpful for detecting stale tokens (revoke them) and tokens used from unexpected IPs (investigate). | Project owner / project admin UI; tokens are scoped to a single Project. |
+| **API token last-used metadata** (per [Tenant Isolation §2](/trust/tenant-isolation#2-api-tokens)) | Project settings → API Tokens | The `last_used_at` timestamp for each token. Indicates which tokens are active. Helpful for detecting stale tokens (revoke them). The source IP is not recorded on the token. | Project owner / project admin UI; tokens are scoped to a single Project. |
 | **Payment-processor billing events** | Payment-processor customer portal | Every billing event the payment processor issues for the customer's subscription — invoice generation, payment attempt, refund, subscription change. | Customer accesses the payment-processor portal directly via the link in their Graphor account; events on the payment-processor side are owned by the payment processor. |
 | **Usage metering** (token in / token out, dataset-scoped) | Graphor billing surface | Aggregate usage per project per billing period, for the purpose of plan-limit visibility. Not a per-request audit log; it is an aggregation. | Project owner / billing admin UI. |
-| **Source and conversation deletion confirmations** | DSR API response payload + audit follow-up email | When a customer issues a `DELETE /api/v1/sources/{file_id}`, `DELETE /api/v1/conversations/{conversation_id}`, or `DELETE /api/v1/dsr/traces`, the response payload lists every backing store that was acted upon. A confirmation is also persisted for 90 days so the customer can verify the action after the fact. | Returned in the API response; persisted server-side per [Data Retention §3](/trust/data-retention#3-the-dsr-api). |
+| **Deletion confirmations** | E-mail from support | For deletion requests made through [privacy@graphorlm.com](mailto:privacy@graphorlm.com), support confirms in writing what was removed and what remains. A source delete through the API returns the result of the request. | See [Data Retention §3](/trust/data-retention#3-deletion-requests). |
 
-The above is the **full inventory** of customer-visible activity surfaces as of the effective date in the front matter. Internal operational logs capture detailed information (every request, every error, every authentication event), but these are Synapse-internal and not customer-exposed. Synapse personnel access them under the Project-scoped access controls described in [Tenant Isolation §6](/trust/tenant-isolation#6-things-that-explicitly-do-happen-at-the-synapse-personnel-layer).
+The above is the **full inventory** of customer-visible activity surfaces as of the effective date in the front matter. Internal operational logs capture detailed information (every request, every error, every authentication event), but these are Synapse-internal and not customer-exposed. Synapse personnel access them under the access controls described in [Tenant Isolation §6](/trust/tenant-isolation#6-things-that-explicitly-do-happen-at-the-synapse-personnel-layer).
 
 ## 2. How to request a specific audit query in the interim
 
@@ -29,7 +29,6 @@ Until the customer-visible activity log API in [§3](#3-on-the-roadmap) ships, c
 - "Did API token `<identifier>` access source `<file_id>` on date `<date>`?"
 - "Who deleted source `<file_id>`, when, and from what IP?"
 - "List all `sources.ask` requests in project `<project_id>` between dates `<start>` and `<end>`."
-- "Confirm whether observability tracing was enabled for project `<project_id>` on date `<date>`."
 
 Synapse responds within **10 business days** for routine audit queries; complex queries (large date ranges, cross-Project reconstructions, log sources outside the standard retention window) are scoped on receipt with an agreed delivery date. If the query cannot be answered from available logs — for example, if it predates the operational log retention window for the relevant log source — Synapse states that explicitly and proposes the closest available alternative. For incident-related audit queries, the standard 72-hour SLA in [Incident Response](/trust/incident-response) applies instead.
 
@@ -55,7 +54,7 @@ For transparency:
 
 - **Database-level audit logging exposed to the customer** (database audit logs, row-level access logs). Database audit logs exist on the Synapse side for incident investigation; exposing them per-customer would conflict with the logical-isolation model on shared infrastructure. Not on the roadmap.
 - **Operational log direct access for the customer.** The Synapse-internal operational log stream contains operational data from every customer interspersed; per-customer slicing is not exposed and is not on the roadmap. Customer queries are served via [§2](#2-how-to-request-a-specific-audit-query-in-the-interim).
-- **Full request/response capture of every API call.** Capturing every prompt and completion long-term would conflict with the [Data Retention](/trust/data-retention) posture (zero-retention on AI providers via OpenAI ZDR + Cerebras commitments; tier-aware observability) and would create a privacy and storage liability without a customer-side benefit that the [DSR API](/trust/data-retention#3-the-dsr-api) and the planned activity log do not already provide.
+- **Customer-visible capture of every API request and response.** Not offered. Request traces (questions, answers and retrieved passages) are recorded for operating the service and are not exposed to customers; see [Data Retention §4](/trust/data-retention#4-observability-traces).
 
 ## 5. Customer-side compensating practices
 
@@ -70,6 +69,7 @@ Customers that need richer audit logging today than the surface in [§1](#1-what
 | Version | Date | Change |
 |---------|------|--------|
 | 1.0 | 2026-06-21 | Initial publication. Documents the limited customer-visible audit surface today, the interim manual query path, the roadmap, and the explicit non-decisions. |
+| 1.1 | 2026-12-08 | Corrected: tokens record their last use time only; deletion confirmations come from support for requests through the privacy contact (there is no data-subject-request API); request traces described as they run today. |
 
 When the audit surface materially changes (new endpoint, new export format, new retention guarantee), this table is updated and subscribers to [subprocessors@graphorlm.com](mailto:subprocessors@graphorlm.com) receive an email.
 

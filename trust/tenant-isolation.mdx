@@ -2,12 +2,12 @@
 title: Tenant Isolation
 description: "How Graphor isolates one customer's data from another's at the application, database, storage, and API-token layers, plus the controls a customer can apply to harden their own use."
 effective_from: "2026-06-21"
-last_updated: "2026-06-21"
+last_updated: "2026-12-08"
 ---
 
 ## The model
 
-Graphor's tenancy model is **single-tenant logical isolation on shared infrastructure**. Every customer's data lives in the same cloud project, the same primary database, the same managed graph store, the same object storage — but is partitioned at the application layer by an `organization_id` foreign key that propagates through every customer-owned record.
+Graphor's tenancy model is **single-tenant logical isolation on shared infrastructure**. Every customer's data lives in the same cloud project, the same primary database, the same graph store, the same object storage — but is partitioned at the application layer by the Project identifier carried by customer-owned records.
 
 This is the same model that most modern multi-tenant SaaS products use, including the upstream providers that Graphor itself depends on. It is well understood by SI evaluators, and it scales to high tenant counts without the operational complexity of one project / one cluster / one bucket per customer. The model is **not** suitable for customers that contractually require physically separated infrastructure; for those cases see [§8](#8-what-graphor-explicitly-does-not-offer-today).
 
@@ -33,10 +33,10 @@ The same logical partition is enforced at every layer below the application. The
 |-------|---------------------|---------------------------|
 | API surface | Every authenticated request resolves to a `(User, Organization, Project)` tuple in middleware before reaching any business handler. Endpoints that operate on per-project resources require a Project context derived from the API token or session. | Cross-tenant data exposure via API. Mitigated by integration tests and code-review gating that flags handlers without explicit Project scoping. |
 | Primary database | Every customer-owned table carries the Project identifier as a column. Every query is parameterized by the Project context from the request via the application's data-access layer. There is no service account with read access to multiple customers' rows that bypasses application-layer scoping. | Cross-tenant data exposure via SQL injection or a missing project-scope predicate. Mitigated by parameterized-query enforcement at the data-access layer, table-level constraints, and the parameterized-only query rule enforced by code review. |
-| Managed graph store | Source-level nodes carry the Project identifier. Per-Project labelling on retrievable units backs the per-Project indexes, so a retrieval query cannot accidentally surface units from another Project. | Cross-tenant retrieval. Mitigated by the per-Project index design — a missing Project filter does not silently fall through to a global index. |
+| Graph store | Source-level nodes carry the Project identifier. Per-Project labelling on retrievable units backs the per-Project indexes, so a retrieval query cannot accidentally surface units from another Project. | Cross-tenant retrieval. Mitigated by the per-Project index design — a missing Project filter does not silently fall through to a global index. |
 | Object storage | Every object key is prefixed with the Project identifier. Signed URLs issued to the customer carry a short expiration (15 minutes) and are scoped to a single object. The runtime service account has bucket-level access; per-customer scoping is enforced by the application before signing a URL. | Cross-tenant object access via a leaked signed URL. Mitigated by short URL TTLs and the application-side path-construction rule. |
 | Encryption | All data at rest is encrypted with cloud-provider-managed keys by default; enterprise customers may request customer-managed encryption keys on a per-Project basis. See [Trust Center Overview](/trust/overview). | A single bad key would not allow cross-tenant access at the application layer, but customer-managed keys would let an enterprise customer rotate or revoke their key independently. |
-| Observability traces | When tracing is enabled for a Project (see [§4](#4-observability-traces)), each trace carries the Project identifier as a tag. Synapse personnel access traces under the same Project-scoped filtering as the customer's own debugging UI. | Cross-tenant trace exposure during Synapse personnel debugging. Mitigated by Project-scoped role assignment on the observability store and by code review of personnel queries during incident response. Per-personnel access-audit logging on the observability instance is on the roadmap. |
+| Observability traces | Every question and answer is traced (see [§4](#4-observability-traces)); each trace carries the Project identifier in its metadata. Traces are not exposed to customers. | Exposure of one customer's traces to another customer. Mitigated by keeping traces out of every customer-facing surface; access to the observability platform is limited to Synapse personnel and the provider (under its terms, see [Subprocessors §4](/trust/subprocessors#4-observability)), and is not scoped per customer Project. |
 | Billing | Payment-processor customer identifiers are stored on the Organization row, not on user or project rows. Billing data (payment-processor webhooks, invoice metadata) never reaches a per-Project surface. | Cross-tenant billing-data exposure. Mitigated by the deliberate separation of billing from product data — billing pages query Organization-scoped database tables that are distinct from the customer-content tables. |
 
 ## 2. API tokens
@@ -53,17 +53,17 @@ This per-project model is the customer's first-line isolation control. The custo
 
 | Control | Where | Default | Purpose |
 |---------|-------|---------|---------|
-| `expires_at` (TTL) | Project settings → API Tokens | Nullable (non-expiring) for backward compatibility; recommended to set on every new token | A token with an expiration cannot be replayed after the expiry, even if leaked. |
-| `last_used_at` + `last_used_ip` | Token list in Project settings | Auto-populated | The customer can detect tokens that are no longer in use (candidate for revocation) or that have been used from unexpected IP addresses. |
-| Revoke | Token list in Project settings | n/a | A revoked token is rejected at verification time and may be hard-deleted asynchronously. |
+| Expiry | — | Tokens do not expire | A token stays valid until it is revoked; revoke tokens that are no longer needed. |
+| `last_used_at` | Recorded per token | Auto-populated | Shows when a token was last used, so unused tokens can be found and revoked. The source IP of a request is not recorded on the token. |
+| Revoke | Token list in Project settings | n/a | Revoking a token from Project settings deletes it at once. Tokens revoked by an organization admin, by an organization's deletion or by a user's deactivation are kept, marked revoked, and rejected at verification time. |
 
 **Token controls on the enterprise-tier roadmap.**
 
 | Control | Status | Description |
 |---------|--------|-------------|
-| Scopes (`sources:read`, `sources:write`, `chat:execute`, `extract:execute`, `dsr:execute`) | Roadmap, no committed date | Per-token permission granularity. Today every token has the equivalent of `["*"]` (full access to its bound Project). The roadmap path adds a `scopes` column on the token and route-level enforcement so customers can issue read-only or extract-only tokens. |
+| Scopes (`sources:read`, `sources:write`, `chat:execute`, `extract:execute`) | Roadmap, no committed date | Per-token permission granularity. Today every token has the equivalent of `["*"]` (full access to its bound Project). The roadmap path adds a `scopes` column on the token and route-level enforcement so customers can issue read-only or extract-only tokens. |
 | Per-organization tokens | **Not planned today** — see [§3](#3-explicit-non-decisions) | A token that grants access to every Project in an Organization with a single credential would simplify integration for customers with many projects, at the cost of a larger blast radius if leaked. Graphor has chosen isolation over convenience for now. |
-| IP allowlist per token | **Not planned today** — see [§3](#3-explicit-non-decisions) | Restricting a token to a fixed set of source IPs is available on request for enterprise customers via a manual configuration; there is no UI for it today. |
+| IP allowlist per token | **Not planned today** — see [§3](#3-explicit-non-decisions) | Restricting a token to a fixed set of source IPs is not available today. |
 
 ## 3. Explicit non-decisions
 
@@ -72,35 +72,33 @@ The following controls are sometimes asked about in SI questionnaires. Graphor h
 | Control | Why not built | Available on request? |
 |---------|---------------|------------------------|
 | Per-organization API tokens | Aggregating access across all Projects in an Organization into a single credential increases the blast radius of a leak. The per-Project model is the safer default and is sufficient for the vast majority of integrations. If a customer needs a single credential to talk to many Projects, the recommended pattern is to orchestrate per-Project tokens server-side under a customer-controlled secret store. | Considered case-by-case for enterprise contracts. |
-| IP allowlist per token | Customer integration topology (serverless functions, dynamic CI/CD egress IPs, mobile clients) makes a static IP allowlist operationally fragile for most customers. The per-token TTL + audit-trail model in [§2](#2-api-tokens) captures most of the same risk reduction without the operational fragility. | Available on request for enterprise customers via manual configuration. |
+| IP allowlist per token | Customer integration topology (serverless functions, dynamic CI/CD egress IPs, mobile clients) makes a static IP allowlist operationally fragile for most customers. Per-Project tokens with independent revocation and last-use time ([§2](#2-api-tokens)) limit the blast radius of a leak without the operational fragility. | Not available today. |
 | Physically separated infrastructure (one cloud project per customer) | Graphor's logical-isolation model is the industry default and is auditable. A physical-separation deployment is a significant operational and cost commitment that few customers ultimately need. | Available on request for enterprise customers under a custom deployment SOW. |
 | Bring-Your-Own-Cloud / dedicated tenancy | Same reasoning as physical separation. | Available on request for enterprise customers under a custom deployment SOW. |
 
 ## 4. Observability traces
 
-Observability is tier-aware. The full retention rules and DSR endpoints are in [Data Retention §4](/trust/data-retention#4-observability-traces); this section focuses on the **isolation** dimension.
+Request tracing applies to every project; there is no per-project or per-tier setting, and trace content is not masked. Retention is described in [Data Retention §4](/trust/data-retention#4-observability-traces); this section focuses on the **isolation** dimension.
 
-- **Enterprise tier** — tracing is **off by default**. No traces are produced for Enterprise-tier projects unless the project owner explicitly enables tracing. The most conservative isolation posture: there is no trace surface to isolate from.
-- **Free and Pro tiers** — tracing is **on by default**. Each trace is tagged with the Project identifier; Synapse personnel access traces under the same Project-scoped filtering as the customer's own debugging UI. A Brazilian-PII regex mask is applied to every string field before send.
-
-Synapse personnel do not have unrestricted "all-projects view" on the observability store — role assignment scopes individual engineer access to projects under active support or incident response.
+- Each trace carries the Project identifier in its metadata.
+- Traces are not shown to customers through any product surface or API.
+- Access to the observability platform is limited to Synapse personnel and the provider (under its terms, see [Subprocessors §4](/trust/subprocessors#4-observability)), and is not scoped per customer Project.
 
 ## 5. Customer best practices
 
 There are a few things the customer can do to harden their own use of Graphor beyond the platform defaults:
 
 1. **One token per Project per integration.** Do not share a single token across multiple Projects or environments. A leaked token then compromises only the Project and integration it was created for.
-2. **Set `expires_at` on every new token.** A token that will never expire is a token that will eventually be in a stale backup, a forgotten config file, or a departed-employee's machine.
+2. **Revoke tokens you no longer need.** Tokens do not expire, and a token that stays valid will eventually be in a stale backup, a forgotten config file, or a departed-employee's machine.
 3. **Review the token list at least annually** (quarterly is recommended for regulated workloads). Sort by `last_used_at` and revoke any token that has not been used in the review window unless you know why it must remain.
 4. **Promote Projects to an Organization early.** Personal-tier Projects (no `organization_id`) cannot apply Organization-level access controls. Once a Project moves to an Organization, member management, billing, and (eventually) Organization-level controls become available.
-5. **For Enterprise-tier projects, leave observability tracing off** unless you have a specific debugging engagement open. Re-enable it temporarily, then turn it off; the tracing toggle is reversible and does not lose product functionality.
-6. **For Enterprise-tier deployments, ask about customer-managed encryption keys and physical separation early.** Both are available but require lead time to provision.
+5. **For Enterprise-tier deployments, ask about customer-managed encryption keys and physical separation early.** Both are available but require lead time to provision.
 
 ## 6. Things that explicitly do happen at the Synapse-personnel layer
 
 For transparency, the access Synapse personnel have to customer-owned data:
 
-- **Project-scoped observability access** for engineers actively supporting a customer or investigating an incident. Scoped — not blanket — and audited.
+- **Observability access** for engineers operating and debugging the service. This access is not scoped per customer Project.
 - **Read access to the production primary database** for the on-call engineer during incident response. All such access is logged via database audit logging.
 - **Read access to the production customer-content storage** for the on-call engineer during incident response. All such access is logged via object-storage audit logging.
 
@@ -133,6 +131,7 @@ The current Personnel Security policy and the attestation register (growing as t
 | Version | Date | Change |
 |---------|------|--------|
 | 1.0 | 2026-06-21 | Initial publication. Documents per-Project token model, tier-aware observability, the token TTL + audit posture, and the explicit non-decisions on per-org tokens and IP allowlist. |
+| 1.1 | 2026-12-08 | Corrected: request tracing applies to every project, without tiers or masking, and observability access is not scoped per customer Project; API tokens do not expire and record their last use time only. |
 
 When the tenancy model, the token controls, the observability tier defaults, or the explicit non-decisions change, this table is updated and subscribers to [subprocessors@graphorlm.com](mailto:subprocessors@graphorlm.com) receive an email.
 
