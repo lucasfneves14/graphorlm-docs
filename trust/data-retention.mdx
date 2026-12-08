@@ -1,138 +1,132 @@
 ---
 title: Data Retention and Deletion
-description: "How long Graphor retains each category of customer data, where it lives, how it is deleted, and the customer-controlled DSR mechanisms that satisfy LGPD art. 18 and GDPR art. 15–22."
+description: "How long Graphor retains each category of customer data, where it lives, what a delete removes today, what remains and for how long, and how to request deletion."
 effective_from: "2026-06-21"
-last_updated: "2026-06-21"
+last_updated: "2026-12-08"
 ---
 
 ## The posture
 
-Graphor retains primary customer data **indefinitely until the customer explicitly deletes it**. No automatic time-based pruning runs on sources, conversations, or extractions. The customer is the source of truth on retention; Graphor provides the API and UI to act on it.
+Graphor retains primary customer data **until the customer deletes it**. No automatic time-based pruning runs on sources, conversations, or extractions. The customer decides retention; Graphor provides the means to act on it, within the limits stated in [§2](#2-what-a-delete-removes-today).
 
 This posture is intentional. Regulated customers (legal, financial, healthcare) typically need to control retention themselves — for example, to align with a case-file matter-management retention schedule, with an audit obligation under CVM or Bacen rules, or with a patient-record retention requirement under CFM resolutions. A platform that prunes on a fixed schedule does not fit those constraints.
 
-Three commitments balance this posture against the right to deletion:
-
-1. **Every delete propagates end-to-end.** When the customer issues a delete, every backing store that holds the data drops it.
-2. **A customer-callable DSR API satisfies LGPD art. 18 / GDPR art. 17.** The customer (or their data subjects, when the customer routes the request) can issue a verifiable deletion request through the API; the response confirms each store that was acted upon.
-3. **Observability traces have bounded server-side retention** (and a tier-aware default-off for enterprise) so that any incidental customer content that survives the masking floor does not accumulate indefinitely.
-
-The rest of this page documents what gets retained, where, for how long, and how to act on it.
+This page describes what a delete removes **today** and what it does not yet remove. Removal of stored files together with their source, and full deletion of projects and organizations, are planned; until they ship, the copies that remain are listed below with how long they are kept.
 
 ## 1. Retention by data category
 
-| Category | Where it lives | Default retention | Deletion mechanism |
-|----------|---------------|-------------------|--------------------|
-| **Source / `file_id`** — raw uploaded documents (PDF, DOCX, HTML, audio, video, etc.) | Project-scoped object storage in the Graphor production region (`us-central1`). | Indefinite until explicit deletion. | `DELETE /api/v1/sources/{file_id}` or UI delete. Triggers the cascade in [§2](#2-the-delete-cascade) — including removal of the original document from object storage. |
-| **Derived Content** — partitions, retrievable units, embeddings, document and partition annotations | Graphor's managed graph store. | Tied to the parent Source (same retention semantics, same delete cascade). | Deleted as part of the Source cascade. |
-| **Structured extractions** (results from `/data-extraction`) | Graphor's primary relational database. | Tied to the parent Source. | Deleted as part of the Source cascade. |
-| **Conversation / `conversation_id`** — chat sessions, messages, summaries, observation records | Graphor's primary relational database (multiple associated tables). | Indefinite until explicit deletion. | `DELETE /api/v1/conversations/{conversation_id}` (or UI). Cascade covers all associated tables and, for any conversation that produced observability traces, the corresponding traces via the [DSR API](#3-the-dsr-api). |
-| **Account Information** — user profile, email, organization name, project membership | Graphor's primary relational database. | Until account deletion. | Account deletion request via [privacy@graphorlm.com](mailto:privacy@graphorlm.com); Synapse processes account-level deletion within **15 calendar days** of request, applying the LGPD art. 19, II confirmation/access timeline by analogy to deletion under art. 18, VI as best practice. An in-app self-service flow is on the roadmap. |
-| **API tokens** — hashed token records, scope, expiry, last-used timestamp/IP | Graphor's primary relational database. | Indefinite until the token is revoked or (if `expires_at` is set) expires. | Revoke via UI; expired tokens are rejected at verification time and may be hard-deleted asynchronously. |
-| **Observability traces** — when tracing is enabled per project (see [§4](#4-observability-traces)) | Self-hosted observability store in the Graphor production region (`us-central1`). | **Enterprise default OFF — no traces produced at all.** If the project owner explicitly opts in, Enterprise traces have a **30-day** TTL. Free/Pro tiers default ON with a **90-day** TTL. | Automatic purge at TTL; customer can issue ad-hoc trace deletion via the [DSR API](#3-the-dsr-api) by `conversation_id` or `user_id`. |
-| **Billing records** — payment-processor customer/subscription identifiers, invoice metadata, payment-attempt logs | Graphor's primary relational database + the payment processor. | Retained as long as legally required to comply with Brazilian tax and accounting obligations (typically 5 years from invoice issuance). | Customer Content is **never** stored alongside billing records; deletion of an account does not delete billing history because doing so would violate legal record-keeping obligations. |
-| **Operational telemetry** — request paths, response codes, latency histograms, error stack traces | Cloud-provider operational log store. Synapse-side application logs and error stack traces (which may incidentally include identifiers) inherit the same store. | 30 days for the live log store; identifiers in logs are scrubbed via the same Brazilian PII mask used on observability traces. Logs exported to long-term storage as **confirmed incident-investigation evidence** are retained until investigation close + 1 year, then deleted. | Telemetry that contains identifiers can be purged on DSR request via [privacy@graphorlm.com](mailto:privacy@graphorlm.com). |
-| **Database backups** | Managed by the cloud-provider's automated backup service. | Per the configured backup retention window (7 days of automated daily backups + point-in-time recovery within that window). Backups are encrypted with cloud-provider-managed keys and are not customer-readable. | Backups follow the configured retention window and roll off automatically; an explicit out-of-cycle delete of backup contents is not exposed because backups exist to support disaster recovery, not as a primary customer-data surface. |
-| **Object storage versions** | Project-scoped object storage. | Object versioning is **disabled** on the customer-content bucket — a delete is a hard delete with no recoverable noncurrent version. | n/a (no recoverable previous version exists for deleted source documents). |
+| Category | Where it lives | Default retention | Deletion |
+|----------|---------------|-------------------|----------|
+| **Stored files** — raw uploaded documents (PDF, DOCX, HTML, audio, video, etc.), their converted copies, page images, and the content fetched for URL and repository sources | Project-scoped object storage in a US multi-region location. | Kept; not yet removed when the source is deleted. | Deleting a source does **not yet** remove its stored files. See [§2](#2-what-a-delete-removes-today). |
+| **Derived Content** — partitions, chunks, embeddings, document and partition annotations, structured extraction results | Graphor's graph store. | Tied to the parent source. | Deleted when the source is deleted. |
+| **Conversations** — messages, summaries, observation records | Graphor's primary relational database. | Until the conversation is deleted. | Deleting a conversation removes these records. Files generated in the conversation and its traces are not yet removed. See [§2](#2-what-a-delete-removes-today). |
+| **Brains** — Brain files and their versions | Graphor's primary relational database and object storage. | Kept; no removal yet. | Earlier versions are kept; deleting a Brain does not yet remove its versions or stored files. See [§2](#2-what-a-delete-removes-today). |
+| **Account Information** — user profile, e-mail, name, organization and project membership | Graphor's primary relational database. | Kept; removal of the e-mail address and name is planned. | Not deleted today; on request, access is disabled and API tokens are revoked (see [§2](#2-what-a-delete-removes-today)). |
+| **API tokens** — name, hashed token, last use time | Graphor's primary relational database. | Until revoked. Tokens do not expire. | Revoking a token from project settings deletes it. Tokens revoked by an organization admin, by an organization's deletion or by an account's deactivation are kept, marked revoked. |
+| **Request traces** — questions, answers, retrieved passages and the steps taken to answer | A hosted observability provider in the US. | No automatic expiry yet. | Not deleted with a conversation. See [§4](#4-observability-traces). |
+| **Usage records** — per-operation usage, including the names of processed files and the URLs of web sources | Graphor's primary relational database. | Kept with billing records ([§6](#6-billing-data)). | File names and URLs are not yet removed when a source is deleted. |
+| **Billing records** — payment-processor customer and subscription identifiers, invoices, the credit ledger, the billing contact | Graphor's primary relational database + the payment processor. | Retained as long as required by Brazilian tax and accounting obligations (commonly 5 years from invoice issuance). | Not deleted with an account. See [§6](#6-billing-data). |
+| **Operational logs** — request paths, response codes, latencies, error details | Cloud-provider operational log store. | 30 days. | Expire after 30 days; individual entries cannot be deleted on request. Logs may contain questions, URLs, file names, and billing contact and tax details. |
+| **Partial uploads** — chunks of an upload that was never completed | Project-scoped object storage. | Until removed; not yet cleaned up automatically. Only staging uploads expire automatically (2 days). | — |
+| **Internal alert messages** | The team's messaging tool. | The messaging tool's retention. | May contain file names. |
+| **Processing records** — file names, URLs and error details recorded while a source is processed | Graphor's workflow engine, on the primary database instance. | 14 days after processing ends, then the database backups ([§5](#5-backups-and-disaster-recovery)). | Expire automatically. |
+| **In-flight request cache** — questions and file names of requests in progress | Graphor's in-memory cache. | Up to 2 hours. | Expire automatically. |
+| **E-mail** — messages Graphor sends, and messages sent to support | Graphor's e-mail providers. | Each provider's retention. | Not deleted with an account. |
+| **Backups** | See [§5](#5-backups-and-disaster-recovery). | 7 to 35 days, by store; retired graph-store copies are pending deletion. | Expire automatically. |
 
-## 2. The delete cascade
+## 2. What a delete removes today
 
-When the customer (or the DSR API) issues a delete on a Source, an end-to-end cascade runs across every store that holds data derived from the Source. The DSR endpoint returns success after the cascade reaches all stores; if a backing store is temporarily unavailable the cascade retries with backoff, and a reconciliation job runs to drive the cascade to convergence. Any persistent failure surfaces in the next DSR query against the same resource.
+**Deleting a source** (in the web app or through the [Delete Source](/api-reference/sources/delete) endpoint) removes from the graph store the source's parsed text, partitions, chunks, embeddings, extraction results and processing history, normally within minutes. It does **not yet** remove:
 
-The cascade covers, at minimum:
+- the stored file, its converted copies, page images captured while answering questions, or the content fetched for a URL or repository source;
+- the source's file name and URL in usage records;
+- what a project's Brain derived from the source. The Brain's current version keeps it until the Brain's next update, which removes the source's own material and the facts attributed to it; text paraphrased from the source into other Brain files may remain. Earlier Brain versions are kept and are not yet deleted. Text that members wrote into Brain files stays;
+- what conversations quoted from the source: their messages, summaries and generated files keep it until the conversation is deleted.
 
-- Any flow or downstream artifact that referenced the Source (the reference is removed and the downstream artifact is marked as out of date).
-- The graph-store representation of the Source and every retrievable unit derived from it (chunks, embeddings, annotations).
-- The original document bytes in object storage. After this step there is no recoverable copy.
-- Any in-memory or cache entries keyed on the Source identifier.
+**Deleting a conversation** in the web app removes its messages, summary and associated records from the primary relational database. Files generated in the conversation stay in object storage, and its traces stay with the observability provider ([§4](#4-observability-traces)).
 
-Conversation deletes follow an analogous cascade across the relational database tables associated with the conversation, plus a call to the [Trace DSR API](#3-the-dsr-api) for the corresponding observability traces.
+**Deleting a Brain** removes it from the project; its versions and stored files are kept and are not yet deleted.
 
-**Defense in depth — object-storage lifecycle backstop.** The object-storage buckets that hold ephemeral artifacts (staging uploads, expired signed-URL targets) carry a lifecycle rule that purges orphaned objects after a short window. This rule does not apply to customer-content paths, which follow the infinite-until-DELETE posture in [§Posture](#the-posture) — the lifecycle rule exists to clean up orphaned partials, not to enforce retention on Customer Content.
+**Deleting an organization** in the web app makes the organization and its projects unavailable at once, and support can restore it within 30 days. Its data is kept: a purge that deletes it is planned. Until then, the organization's projects, sources, stored files, conversations, Brains, test sets, folder names, usage records, traces, members and billing contacts remain.
 
-## 3. The DSR API
+**Projects** cannot yet be deleted in the product.
 
-The Data Subject Request endpoints satisfy LGPD art. 18 (eliminação) and GDPR art. 17 (right to erasure). They are authenticated with a project-admin API token (see [Tenant Isolation](/trust/tenant-isolation) for the token model).
+**Requests beyond the product.** For data the product does not delete, contact [privacy@graphorlm.com](mailto:privacy@graphorlm.com); support states in writing what can be removed today and what remains.
 
-| Endpoint | Purpose | Coverage |
-|----------|---------|----------|
-| `DELETE /api/v1/sources/{file_id}` | Delete a single Source and everything derived from it. | Triggers the full cascade in [§2](#2-the-delete-cascade). |
-| `DELETE /api/v1/conversations/{conversation_id}` | Delete a single conversation. | Cascades through the associated relational database tables and the corresponding observability traces (via the trace DSR call). |
-| `DELETE /api/v1/dsr/traces` (body: `{ conversation_id }` or `{ user_id }`) | Bulk-delete observability traces by conversation or by user, without deleting the underlying conversation row. | Useful for trace-only deletion in projects where the customer wants to keep the conversation history but purge the trace surface. |
-| `POST /api/v1/dsr/export` (roadmap) | Bundle the user's data into an export package (LGPD art. 18 portabilidade). | Roadmap — not yet exposed. Customer can request manual export via [privacy@graphorlm.com](mailto:privacy@graphorlm.com) in the interim. |
+**Deleting your account.** On request to [privacy@graphorlm.com](mailto:privacy@graphorlm.com), access to the account is disabled and its API tokens are revoked within **15 calendar days**. Removal of the account's e-mail address and name from Graphor's records is planned. Content added to an organization's projects belongs to that organization and is not removed with the account.
 
-Each endpoint returns a JSON acknowledgement listing every store class that was acted upon. Acknowledgements are persisted for 90 days so the customer can verify the action after the fact.
+## 3. Deletion requests
 
-Account-level deletion (delete the user account and every project owned by it) is handled out-of-band via [privacy@graphorlm.com](mailto:privacy@graphorlm.com) until the in-app self-service flow ships. Synapse processes account-level deletion within **15 calendar days** of request, applying the LGPD art. 19, II confirmation/access timeline by analogy to deletion under art. 18, VI as best practice.
+Graphor has no dedicated data-subject-request API. Deletion is requested through these channels:
 
-**Deletes and in-flight inference.** If a customer issues a delete on a Source or conversation while a `sources.ask` or `/data-extraction` request is mid-flight against that content, the in-flight request is allowed to complete and its response is discarded; no further request after the delete-acknowledgement uses the deleted content. The zero-retention commitments at AWS Bedrock, OpenAI (ZDR), and Cerebras ensure no provider-side persistence of the in-flight payload.
+| What | How |
+|------|-----|
+| A source | The web app, or the [Delete Source](/api-reference/sources/delete) endpoint. |
+| A conversation | The web app. |
+| Anything else, including account deletion | E-mail [privacy@graphorlm.com](mailto:privacy@graphorlm.com). Support states in writing what can be removed today ([§2](#2-what-a-delete-removes-today)) and what remains, and confirms in writing what was removed. |
 
 ## 4. Observability traces
 
-Graphor operates a self-hosted observability store in the Graphor production region for application tracing. The full subprocessor characterization is in [Subprocessors](/trust/subprocessors); the model-use rules are in [Model Use and Training](/trust/model-use-and-training). This section covers the **retention and deletion** posture only.
+Graphor records request traces to operate and debug the service. A trace holds the question, the answer, the retrieved passages and the steps taken to answer, with the project, conversation and user identifiers. Background jobs (such as Brain updates) also record model inputs that contain document text. Traces are stored by a hosted observability provider in the United States (see [Subprocessors](/trust/subprocessors)).
 
-**Tier-aware default.** Whether your project's traces reach the observability store depends on the tier:
+Today:
 
-- **Enterprise tier** — tracing is **off by default**. No traces are produced for Enterprise-tier projects unless the project owner explicitly enables tracing in project settings.
-- **Free and Pro tiers** — tracing is **on by default** with the Brazilian PII mask applied before send.
+- tracing applies to every project; there is no per-project or per-tier setting;
+- trace content is not masked;
+- traces have no automatic expiry yet;
+- traces are not deleted when a conversation or a source is deleted.
 
-**The mask.** When tracing is enabled (Enterprise opt-in or Free/Pro default), every string sent to the observability store passes through a regex-based mask that scrubs email addresses, CPF, CNPJ, BR phone numbers, and OAB registration patterns. The mask is a floor, not a substitute for the tier-aware default: customers with stricter PII concerns should keep tracing off rather than rely on the mask alone.
-
-**Server-side retention TTL.**
-
-- Free/Pro-tier traces: **90 days** then automatic purge.
-- Enterprise-tier traces (when tracing has been opted in): **30 days** then automatic purge.
-
-**Customer-controlled deletion.** Independent of TTL, the customer can issue ad-hoc trace deletion at any time via the [`DELETE /api/v1/dsr/traces`](#3-the-dsr-api) endpoint. The endpoint covers traces by `conversation_id` (single conversation) or `user_id` (all conversations associated with a user).
-
-**Cascade integration.** Deleting a conversation via `DELETE /api/v1/conversations/{conversation_id}` automatically issues the trace deletion for that conversation — the customer does not need to call the trace endpoint separately for the conversation case.
-
-**Operational improvement use.** Synapse personnel access the observability store for incident debugging only. Customer Content is never extracted from the store for product improvement, model evaluation, or any other secondary purpose. See [Model Use and Training §6](/trust/model-use-and-training#6-what-graphor-explicitly-does-not-do) for the explicit non-commitments.
+Synapse personnel use traces to operate and debug the service. Trace content is not used to train any model; see [Model Use and Training](/trust/model-use-and-training).
 
 ## 5. Backups and disaster recovery
 
-Database backups exist solely to enable disaster recovery and are not a primary customer-data surface. The customer cannot read individual backup contents; the backup window exists so that a catastrophic database failure can be recovered without data loss.
+Backups exist to recover from a failure and are not a primary customer-data surface. The customer cannot read individual backup contents, and backup contents are not edited after a deletion: a deleted item leaves the backups when they expire.
 
-| Property | Value |
-|----------|-------|
-| Backup engine | Cloud-provider automated backup service |
-| Backup retention | 7 days of daily backups, automatically rolled off |
-| Point-in-time recovery | Available within the 7-day backup window |
-| Encryption | Cloud-provider-managed keys; backups inherit the encryption posture of the primary database |
-| Customer-readable | No |
-| Out-of-cycle deletion | Not exposed — backups are a disaster-recovery surface, not a retention surface |
+| Copy | Kept for |
+|------|----------|
+| Primary relational database: automated daily backups (7 retained) and point-in-time recovery from transaction logs | Up to 7 days |
+| Object storage: deleted files are kept in a recoverable state (soft delete) and can be recovered by the operator | 7 days |
+| Graph store: daily disk snapshots | 14 days |
+| Graph store: weekly full backups | 35 days |
+| Retired copies of the graph store (at its previous hosting provider, on a retired disk and in one-off migration backups) | Pending deletion |
 
-**A customer delete is not undone by a backup restore.** A restore from backup that pre-dates a customer delete would re-introduce the deleted data; in that scenario Synapse re-runs the original delete cascade across every restored store before opening the restored environment to traffic, so the customer's deletion intent is preserved across recoveries. This is documented in the [Incident Response](/trust/incident-response) runbook.
+Backups are encrypted with cloud-provider-managed keys (the retired copy at the previous graph-store host under that provider's encryption). Out-of-cycle deletion of backup contents is not offered.
 
-**Restore-window tenant isolation.** During a restore, the restored instance is provisioned into an isolated network with **no public ingress**. Access during the restore window is limited to the on-call engineer; every action is audit-logged per the database audit-logging control in [Tenant Isolation §6](/trust/tenant-isolation#6-things-that-explicitly-do-happen-at-the-synapse-personnel-layer). The restored instance is **not opened to customer traffic until reconciliation (including any deletion replay) completes**, so per-tenant isolation is preserved end-to-end across the restore.
+A restore from a backup taken before a deletion would bring the deleted data back.
 
 ## 6. Billing data
 
-Billing records (payment-processor customer and subscription identifiers, invoice metadata, payment-attempt timing) are retained separately from Customer Content and are subject to Brazilian tax and accounting record-keeping obligations (commonly 5 years from invoice issuance).
+Billing records (payment-processor customer and subscription identifiers, invoices, the credit ledger, usage records and the billing contact) are retained separately from Customer Content and are subject to Brazilian tax and accounting record-keeping obligations (commonly 5 years from invoice issuance).
 
-- **Billing records do not contain Customer Content.** No document, no conversation, no prompt, no completion is stored alongside billing records.
-- **Deleting an account does not delete billing history**, because doing so would violate legal record-keeping obligations. Billing history is purged after the statutory retention window elapses.
-- **The payment processor is the controller-of-record for full payment-card data.** Graphor stores only payment metadata (last 4 digits, card brand, billing address). For the payment processor's own retention practices, see the corresponding entry in [Subprocessors §5](/trust/subprocessors#5-payment-and-billing).
+- **Billing records contain no document text, conversation, prompt or completion.** Usage records do include the names of processed files and the URLs of web sources; their removal is planned.
+- **Deleting an account does not delete billing history**, because doing so would violate legal record-keeping obligations. Billing records are kept for the accounting retention period; their deletion after that period is planned.
+- **The payment processor is the controller-of-record for full payment-card data.** Graphor stores the billing contact (e-mail, recipients, company name) and card metadata (brand, last 4 digits, expiry); full card data, the billing address and tax ids are held by the payment processor. For the payment processor's own retention practices, see the corresponding entry in [Subprocessors §5](/trust/subprocessors#5-payment-and-billing).
 - **Payment-processor-side retention persists beyond Synapse-side deletion.** When a Synapse account is deleted, the payment-processor customer and subscription records remain in the payment processor's systems under that processor's own retention policy (a function of PCI DSS and the processor's tax-record obligations in its own jurisdictions). Synapse can request payment-processor-side erasure on the customer's behalf, but the payment processor controls the timeline and scope of that erasure as the controller-of-record for those records.
 
-## 7. Customer responsibilities
+## 7. Model and processing providers
+
+To process documents and answer questions, Graphor sends content to model and processing providers under their terms for API use. Graphor has no separate zero-retention agreement with any provider; each provider keeps request data for the period its own terms state. The published positions of the AI model providers, with the date they were read, are in [Model Use and Training §4](/trust/model-use-and-training#4-per-provider-evidence-verbatim).
+
+## 8. Customer responsibilities
 
 A few responsibilities sit on the customer side. These are listed here so that nothing surprises an auditor reviewing the end-to-end retention story:
 
-- **Export before delete.** Once a Source or conversation is deleted, the deletion is final (no object-storage versioning on the customer-content bucket). If you need a portable copy of your data for audit or migration, export it before issuing the delete.
-- **Token hygiene.** Customer-issued API tokens that are leaked, lost, or simply unused are not auto-revoked. Set `expires_at` on tokens that should not live forever, and revoke unused tokens promptly.
-- **DSR cascading from your own data subjects.** When a data subject of your customer (e.g., a person mentioned in a document you ingested) requests deletion from you under LGPD art. 18, you remain the controller. Graphor provides the DSR API in [§3](#3-the-dsr-api) so you can act on that request inside your project; the actual evaluation of whether the request applies is yours to make.
+- **Keep your own copy.** Graphor has no self-service export of a project's data, and a deleted source cannot be restored by the customer. If you need a copy of your data for audit or migration, keep it before deleting.
+- **Token hygiene.** API tokens do not expire and are not revoked automatically. Revoke tokens that are leaked, lost, or unused.
+- **Personal data in questions and file names.** Request traces and operational logs can hold questions, file names and URLs (see [§1](#1-retention-by-data-category) and [§4](#4-observability-traces)). Avoid putting personal data in them where you can.
+- **Requests from your own data subjects.** When a data subject of your customer (e.g., a person mentioned in a document you ingested) requests deletion from you under LGPD art. 18, you remain the controller. Use the channels in [§3](#3-deletion-requests) to act on that request inside your project; the evaluation of whether the request applies is yours to make.
 
-## 8. Change history
+## 9. Change history
 
 | Version | Date | Change |
 |---------|------|--------|
 | 1.0 | 2026-06-21 | Initial publication. |
+| 1.1 | 2026-12-08 | Corrected to describe current behavior: what deleting a source, a conversation, a Brain, an organization or an account removes today and what remains; where request traces are stored and that they do not yet expire; backup and soft-delete periods per store; API tokens do not expire; usage records hold file names; the stored-file location. Removed the data-subject-request API section, the zero-retention statements about AI providers, the statement that a restore re-applies deletions, and the trace masking and tier defaults, none of which exist today. |
 
-When the retention posture, the TTL, the DSR endpoint inventory, or the backup configuration changes, this table is updated and subscribers to [subprocessors@graphorlm.com](mailto:subprocessors@graphorlm.com) receive an email.
+When the retention periods, the deletion behavior, or the backup configuration change, this table is updated and subscribers to [subprocessors@graphorlm.com](mailto:subprocessors@graphorlm.com) receive an email.
 
 ## Contact
 
-- General privacy and DSR inquiries: [privacy@graphorlm.com](mailto:privacy@graphorlm.com)
+- General privacy and deletion inquiries: [privacy@graphorlm.com](mailto:privacy@graphorlm.com)
 - Subprocessor and retention-policy notifications: [subprocessors@graphorlm.com](mailto:subprocessors@graphorlm.com)
 - Customer support: [support@graphorlm.com](mailto:support@graphorlm.com)

@@ -2,7 +2,7 @@
 title: Architecture
 description: "Conceptual view of the Graphor production architecture — the layers that process customer data, the regions they run in, and the network surface exposed to customers. A detailed Architecture Whitepaper is available under NDA on request."
 effective_from: "2026-06-21"
-last_updated: "2026-06-21"
+last_updated: "2026-12-08"
 ---
 
 ## About this page
@@ -29,19 +29,19 @@ flowchart TB
     subgraph App["Graphor production · us-central1 (Iowa, USA)"]
         API["Authenticated application backend"]
         WORKERS["Asynchronous ingestion workers"]
-        OBS["Self-hosted observability"]
     end
 
     subgraph Data["Data layer"]
         STORE["Object storage<br/>(customer documents)"]
         DB["Primary relational database<br/>(accounts · conversations · tokens)"]
-        GRAPH["Managed graph store<br/>(retrievable units · vectors)"]
+        GRAPH["Graph store<br/>(retrievable units · vectors)"]
         CACHE["Ephemeral cache"]
     end
 
     subgraph External["External providers"]
         AI["AI model providers<br/>(see Subprocessors)"]
         PAY["Payment processor"]
+        OBS["Hosted observability provider (US)"]
     end
 
     APP --> SIGNIN
@@ -54,7 +54,7 @@ flowchart TB
     API --> STORE
     API --> AI
     API --> PAY
-    API -. tier-aware .-> OBS
+    API -. traces .-> OBS
     WORKERS --> AI
     WORKERS --> STORE
     WORKERS --> DB
@@ -84,7 +84,7 @@ sequenceDiagram
     Workers-->>Customer: Progress notifications
 ```
 
-The original document and the retrievable units derived from it remain in the customer's Project until the customer issues a delete via the [DSR API](/trust/data-retention#3-the-dsr-api). The full delete cascade is documented in [Data Retention §2](/trust/data-retention#2-the-delete-cascade).
+The original document and the retrievable units derived from it remain in the customer's Project until the customer deletes the source. Deleting a source removes its retrievable units; the stored original document is not yet removed. See [Data Retention §2](/trust/data-retention#2-what-a-delete-removes-today).
 
 ## 3. Query flow
 
@@ -117,7 +117,7 @@ The five layers in the conceptual diagram, and where each is documented in detai
 | **Public edge** | Static frontend assets and sign-in / identity provider. The frontend serves no customer data itself; the identity provider handles authentication. | Account Information only at sign-in. | [Subprocessors §6](/trust/subprocessors#6-authentication) |
 | **Application backend** | Stateless authenticated HTTP and streaming surface. Scopes every request to a single Project, orchestrates workflows, routes inference. | Customer Content and Derived Content transit, nothing persisted on the backend instances. | [Tenant Isolation §1](/trust/tenant-isolation#1-isolation-by-layer) |
 | **Asynchronous workers** | Long-running ingestion workflow — parsing, chunking, enrichment, embedding, indexing. | Customer Content during parsing, Derived Content during indexing. | [Subprocessors §2](/trust/subprocessors#2-cloud-infrastructure-production) |
-| **Self-hosted observability** | Operational tracing for the application backend. Tier-aware: enterprise default OFF; free / pro default ON with a Brazilian-PII mask. | Tier-dependent. See [Data Retention §4](/trust/data-retention#4-observability-traces). | [Subprocessors §4](/trust/subprocessors#4-observability-tier-dependent) |
+| **Hosted observability provider** | Request tracing for the application backend, on for every project, without masking. | Questions, answers, retrieved passages and tool activity. See [Data Retention §4](/trust/data-retention#4-observability-traces). | [Subprocessors §4](/trust/subprocessors#4-observability) |
 | **Customer data stores** | Object storage for original documents; relational and graph stores for metadata, retrievable units, and history; an ephemeral cache for in-flight operations. | All four customer-data categories: Customer Content, Derived Content, Account Information, Billing identifiers. | [Data Retention §1](/trust/data-retention#1-retention-by-data-category), [Data Residency §1](/trust/data-residency#1-per-component-residency) |
 | **External AI providers** | Tier-routed model inference and embeddings. | Per-request: question and retrieved context. Per-build: chunked text for embedding. | [Subprocessors §3](/trust/subprocessors#3-ai-model-providers), [Model Use and Training](/trust/model-use-and-training) |
 | **External payment processor** | Subscription processing. | Billing identifiers only; never Customer Content. | [Subprocessors §5](/trust/subprocessors#5-payment-and-billing) |
@@ -156,6 +156,7 @@ An enterprise-grade Architecture Whitepaper, with per-component implementation d
 | Version | Date | Change |
 |---------|------|--------|
 | 1.0 | 2026-06-21 | Initial publication of the conceptual architecture view. |
+| 1.1 | 2026-12-08 | Request tracing shown as a hosted observability provider; the graph store is no longer managed by an external host; source deletion described as it works today. |
 
 When the conceptual architecture, the public network surface, or the layer model changes materially, this table is updated and subscribers to [subprocessors@graphorlm.com](mailto:subprocessors@graphorlm.com) receive an email.
 
