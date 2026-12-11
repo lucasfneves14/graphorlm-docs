@@ -2,7 +2,7 @@
 title: Compliance
 description: "Graphor's honest certification status, the inherited certifications from subprocessors that cover the upstream chain, and the inventory of compensating controls in place where a formal certification does not yet exist."
 effective_from: "2026-06-21"
-last_updated: "2026-12-08"
+last_updated: "2026-12-11"
 ---
 
 ## The stance
@@ -27,7 +27,7 @@ For enterprise customers that contractually require Graphor itself to hold a spe
 | **ISO/IEC 27018** (PII in public cloud) | Evaluating; no committed date | None today | Inherited from the cloud infrastructure provider — see [§2](#2-inherited-certifications) |
 | **ISO/IEC 27701** (privacy information management) | Not evaluated | None today | Compensated by LGPD / GDPR alignment per [§4](#4-regime-based-posture-lgpd-gdpr) |
 | **PCI DSS** | Not applicable to Synapse directly | n/a | Payment-card data is processed by Stripe — see [Subprocessors §5](/trust/subprocessors#5-payment-and-billing); Graphor stores only payment metadata |
-| **HIPAA** | Not in scope today | n/a | Graphor is not currently positioned as a HIPAA-Business-Associate. **Gap to BAA-eligibility** for a healthcare customer would require coverage across the Security Rule (45 CFR §§ 164.302–318), Privacy Rule (§§ 164.500–534), and Breach Notification Rule (§§ 164.400–414). Specifically: (i) Google Cloud BAA (available — Synapse would execute), (ii) AWS BAA covering Bedrock (available — Synapse would execute), (iii) Stripe BAA (n/a — billing-only, no PHI transit), (iv) **administrative safeguards** (45 CFR § 164.308) — training, sanctions, workforce policies (largely present per [Tenant Isolation §7](/trust/tenant-isolation#7-personnel-security) but require HIPAA-specific scoping), (v) **technical safeguards** including audit controls (45 CFR § 164.312(b)) and person/entity authentication (§ 164.312(d)) — current MFA posture supports (d); the customer-facing audit-log API needed for (b) is on the roadmap, (vi) **organizational requirements** (45 CFR § 164.314) — BAA-required content and subprocessor BAAs, (vii) **PHI-Project posture commitment** — observability tracing remains off by default for the Project (current Enterprise default); the gap is contractually binding this for any PHI Project, (viii) breach-notification mapping to 45 CFR § 164.404 alongside the existing LGPD/GDPR notification. Not on roadmap today; revisit on first healthcare enterprise engagement via [privacy@graphorlm.com](mailto:privacy@graphorlm.com). |
+| **HIPAA** | Not in scope today | n/a | Graphor is not currently positioned as a HIPAA-Business-Associate. **Gap to BAA-eligibility** for a healthcare customer would require coverage across the Security Rule (45 CFR §§ 164.302–318), Privacy Rule (§§ 164.500–534), and Breach Notification Rule (§§ 164.400–414). Specifically: (i) Google Cloud BAA (available — Synapse would execute), (ii) a BAA with Anthropic covering Claude inference on the Anthropic API (subject to Anthropic's eligibility terms — Synapse would execute), (iii) Stripe BAA (n/a — billing-only, no PHI transit), (iv) **administrative safeguards** (45 CFR § 164.308) — training, sanctions, workforce policies (largely present per [Tenant Isolation §7](/trust/tenant-isolation#7-personnel-security) but require HIPAA-specific scoping), (v) **technical safeguards** including audit controls (45 CFR § 164.312(b)) and person/entity authentication (§ 164.312(d)) — current MFA posture supports (d); the customer-facing audit-log API needed for (b) is on the roadmap, (vi) **organizational requirements** (45 CFR § 164.314) — BAA-required content and subprocessor BAAs, (vii) **PHI-Project posture commitment** — observability tracing remains off by default for the Project (current Enterprise default); the gap is contractually binding this for any PHI Project, (viii) breach-notification mapping to 45 CFR § 164.404 alongside the existing LGPD/GDPR notification. Not on roadmap today; revisit on first healthcare enterprise engagement via [privacy@graphorlm.com](mailto:privacy@graphorlm.com). |
 | **FedRAMP** | Not in scope today | n/a | Out of scope — Graphor is not positioned for US-federal-government workloads |
 
 The "evaluating" status on SOC 2 Type II and ISO 27001 reflects an active assessment of when it makes sense to enter the audit cycle. Enterprise contracts that require either certification can accelerate the timeline — see [§6](#6-how-to-request-audit-reports-and-discuss-certification-needs).
@@ -39,11 +39,11 @@ Graphor's operational stack runs on subprocessors that carry the certifications 
 | Subprocessor | Certifications and audit reports |
 |--------------|----------------------------------|
 | **Google Cloud Platform** (production cloud infrastructure including identity) | ISO/IEC 27001, 27017, 27018, 27701; SOC 1, SOC 2 Type 2, SOC 3; PCI DSS Level 1; FedRAMP High; HIPAA BAA available. Reports: [Google Cloud compliance offerings](https://cloud.google.com/security/compliance/offerings). |
-| **Amazon Web Services** (Bedrock) | ISO/IEC 27001, 27017, 27018, 27701; SOC 1, SOC 2, SOC 3; PCI DSS Level 1; FedRAMP. Reports: [AWS compliance programs](https://aws.amazon.com/compliance/programs/). |
+| **Anthropic** (Claude inference) | Current certifications and audit reports are listed on the [Anthropic Trust Center](https://trust.anthropic.com/). |
 | **OpenAI** (embeddings) | SOC 2 Type 2. Reports: [OpenAI Trust Portal](https://trust.openai.com/). |
-| **Cerebras** (chunk enrichment + fast tier) | SOC 2 Type 2. Reports: available on request from Cerebras under NDA. |
+| **Cerebras** (chunk enrichment) | SOC 2 Type 2. Reports: available on request from Cerebras under NDA. |
 | **Stripe** (payment processing) | PCI DSS Level 1; SOC 1, SOC 2 Type 2; ISO/IEC 27001. Reports: [Stripe Privacy and Compliance](https://stripe.com/privacy). |
-| **Neo4j AuraDB** (managed graph store) | SOC 2 Type 2; ISO/IEC 27001. Reports: [Neo4j Trust Center](https://neo4j.com/trust-center/). |
+| **Neo4j AuraDB** (paused copy of the graph store, held until it is deleted) | SOC 2 Type 2; ISO/IEC 27001. Reports: [Neo4j Trust Center](https://neo4j.com/trust-center/). |
 
 Each subprocessor's audit reports can be requested through Synapse via [privacy@graphorlm.com](mailto:privacy@graphorlm.com); the report itself is delivered by the subprocessor under their own NDA terms.
 
@@ -87,7 +87,7 @@ LGPD and GDPR are regulatory regimes, not certification schemes — there is no 
 | GDPR art. 6 / 9 (lawful basis / special categories) | Same legal-basis statement as LGPD art. 7º; no processing of special-category data on a Graphor-product basis (customer may upload it as part of Customer Content under their own legal basis) | [Privacy Policy](/legal/privacy-policy) |
 | GDPR art. 15–22 (data-subject rights) | Same channels as LGPD art. 18 | [Data Retention §3](/trust/data-retention#3-deletion-requests) |
 | GDPR art. 28 (processor obligations) | Codified in the DPA template | [DPA Template](/legal/dpa-template) |
-| GDPR art. 32 (security of processing) | Inherited from Google ISO 27001/27017/27018 + AWS Bedrock equivalents + the compensating controls in [§3](#3-compensating-controls-inventory) | This page |
+| GDPR art. 32 (security of processing) | Inherited from Google ISO 27001/27017/27018 + the certifications of the AI model providers in [§2](#2-inherited-certifications) + the compensating controls in [§3](#3-compensating-controls-inventory) | This page |
 | GDPR art. 33(2) (processor-to-controller breach notification) | 72-hour contractual SLA exceeds the statutory "without undue delay" floor of art. 33(2); the art. 33(1) 72-hour clock binds the controller, not the processor | [Incident Response](/trust/incident-response) |
 | GDPR art. 44–49 (international transfer) | Same SCC-equivalent posture as LGPD art. 33 | [Data Residency §3](/trust/data-residency#3-international-transfer-regime) |
 | EOAB art. 7 (advocacy confidentiality, Brazil) | Reinforced by the no-training commitment and logical tenant isolation. Request traces (questions, answers and retrieved passages) are recorded for every project by a hosted observability provider; see [Data Retention §4](/trust/data-retention#4-observability-traces) | [Model Use and Training](/trust/model-use-and-training), [Tenant Isolation §4](/trust/tenant-isolation#4-observability-traces) |
@@ -106,6 +106,7 @@ Synapse is operated by SYNAPSE INOVAÇÃO E TECNOLOGIA LTDA., currently founder-
 ### 5.2 What is NOT in place (honest disclosure)
 
 - **No 24/7 in-house SecOps rotation.** Severity-1 and Severity-2 alerts route to the founder + external alerting service today. Synapse is investing in a 24/7 escalation path as the team scales; the current model is disclosed rather than overstated.
+- **No multi-provider redundancy for AI inference.** All Claude inference runs on the Anthropic API. Under load, a request may be answered by an earlier Claude model on the same Anthropic API; there is no failover to another inference provider.
 - **No active-active multi-region deployment.** Per [Data Residency §5](/trust/data-residency#5-why-us-central1), the single-region posture is intentional; the Brazil and EU region roadmap items in [Data Residency §6](/trust/data-residency#6-roadmap) provide a customer-driven path to regional alternatives, not active-active redundancy.
 - **No published RTO/RPO commitments today, and no end-to-end restore drill has been run.** The point-in-time recovery within the 7-day backup window targets sub-hour RPO under normal operation (per the cloud-provider PITR granularity, typically seconds-to-minutes); an effective RTO for a full-region rebuild is on the order of hours and depends on the cloud-provider control plane. Quantified RTO/RPO targets will be published once an annual restore-drill cadence is established.
 - **No formal vendor-termination wind-down playbook today.** A customer-data export path is available on request via [privacy@graphorlm.com](mailto:privacy@graphorlm.com); a published wind-down playbook is on the roadmap.
@@ -123,7 +124,7 @@ Customers with stringent business-continuity requirements (regulated financial-s
 
 For enterprise customers:
 
-- **Subprocessor audit reports** (Google SOC 2, AWS SOC 2, OpenAI SOC 2 Type 2, etc.): request via [privacy@graphorlm.com](mailto:privacy@graphorlm.com). Reports are delivered by the subprocessor under their own NDA terms.
+- **Subprocessor audit reports** (Google SOC 2, OpenAI SOC 2 Type 2, Anthropic and Cerebras reports, etc.): request via [privacy@graphorlm.com](mailto:privacy@graphorlm.com). Reports are delivered by the subprocessor under their own NDA terms.
 - **A formal Synapse certification commitment** (specific SOC 2 timeline, ISO 27001 scope agreement, HIPAA BAA): request via [privacy@graphorlm.com](mailto:privacy@graphorlm.com). An enterprise contract with a binding certification clause is the path to bringing a specific audit cycle forward.
 - **A DPIA / Legitimate Interest Assessment** specific to your processing activity: Synapse can provide a Graphor-side template that you complete with your processing details, on request via [privacy@graphorlm.com](mailto:privacy@graphorlm.com).
 - **A custom security questionnaire**: Synapse will complete reasonable enterprise security questionnaires within 10 business days of receipt, citing the Trust Center pages above for the answers wherever they apply.
@@ -140,6 +141,7 @@ For enterprise customers:
 |---------|------|--------|
 | 1.0 | 2026-06-21 | Initial publication. |
 | 1.1 | 2026-12-08 | Retention, data-subject-request, access, disaster-recovery and transfer rows corrected to current behavior; removed the data-subject-request API, the observability tier defaults and the zero-retention reference, none of which exist today. |
+| 1.2 | 2026-12-11 | Anthropic replaces AWS (Bedrock) in the inherited-certification inventory and the HIPAA gap analysis: AWS is no longer used for AI inference. Business continuity states that inference runs on Anthropic with an earlier-model fallback, not on multiple providers. Cerebras listed for chunk enrichment only. Neo4j AuraDB described as holding only a paused copy of the graph store. |
 
 When a certification status changes (audit started, audit completed, scope expanded), this table is updated and subscribers to [subprocessors@graphorlm.com](mailto:subprocessors@graphorlm.com) receive an email.
 

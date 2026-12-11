@@ -2,7 +2,7 @@
 title: Data Residency
 description: "Where Graphor processes and stores customer data today, the regions used by every component of the production environment, the international-transfer regime, and the roadmap for alternative regions."
 effective_from: "2026-06-21"
-last_updated: "2026-12-08"
+last_updated: "2026-12-11"
 ---
 
 ## The footprint
@@ -33,8 +33,9 @@ The AI model provider chain (and the regions involved) is summarized below; requ
 
 | Provider | Production region(s) | Customer data sent | Retention |
 |----------|---------------------|---------------------|-----------|
-| **OpenAI** (embeddings + optional reranker) | Not pinned by basic documentation. | Per-build: chunk text for embedding. Per-request (only when reranker is enabled, which is off by default): retrieved chunks. Per OpenAI's published API data controls (read 2026-12-08): abuse-monitoring logs, which may contain prompts and responses, kept for up to 30 days by default. Graphor has no separate zero-retention agreement with OpenAI. See [Model Use and Training §4.2](/trust/model-use-and-training#42-openai-llc--embeddings-and-optional-reranker). |
-| **Cerebras** (chunk enrichment) | US-based infrastructure. | Per-build: chunk text for enrichment. Per the published Cerebras Privacy Policy (read 2026-12-08), inputs and outputs of its inference services are not retained. Graphor has no separate zero-retention agreement with Cerebras. |
+| **Anthropic** (all `sources.ask` and `/data-extraction` inference) | Anthropic's infrastructure, under Anthropic's commercial terms. Graphor makes no inference-region commitment for Anthropic beyond those terms. | Per-request: the user's question, retrieved context, system prompt and conversation history (and the output schema for `/data-extraction`). Requests go to the Anthropic API directly; an organization that uses its own Anthropic key is served under that key. | Retention is governed by Anthropic's commercial terms; see [Model Use and Training §4.1](/trust/model-use-and-training#41-anthropic-pbc--model-owner-of-claude). |
+| **OpenAI** (embeddings + optional reranker) | Not pinned by basic documentation. | Per-build: chunk text for embedding. Per-request (only when reranker is enabled, which is off by default): retrieved chunks. | Per OpenAI's published API data controls (read 2026-12-08): abuse-monitoring logs, which may contain prompts and responses, kept for up to 30 days by default. Graphor has no separate zero-retention agreement with OpenAI. See [Model Use and Training §4.2](/trust/model-use-and-training#42-openai-llc--embeddings-and-optional-reranker). |
+| **Cerebras** (chunk enrichment) | US-based infrastructure. | Per-build: chunk text for enrichment. | Per the published Cerebras Privacy Policy (read 2026-12-08), inputs and outputs of its inference services are not retained. Graphor has no separate zero-retention agreement with Cerebras. |
 
 ## 3. International transfer regime
 
@@ -44,6 +45,7 @@ Synapse is incorporated in Brazil and the catalyzing pilot customers are subject
 |--------------|-------------|---------------------|
 | Customer → Synapse | Direct controller-to-processor relationship under the Graphor [Data Processing Addendum](/legal/dpa-template). | Synapse–Customer DPA. |
 | Synapse → cloud infrastructure provider (`us-central1`) | LGPD art. 33, II, b (specific or standard contractual clauses for international transfer); art. 35 governs ANPD's role in defining the model clauses. Inherited via the cloud-provider DPA, which incorporates Standard Contractual Clauses 2021/914 for EU customers and the ANPD-approved Cláusulas-Padrão Contratuais (Resolução CD/ANPD nº 19/2024) for Brazilian customers per [DPA Annex 4](/legal/dpa-template#annex-4--international-transfer-instruments). | Cloud-provider Data Processing Addendum (linked from [Subprocessors §2](/trust/subprocessors#2-cloud-infrastructure-production)). |
+| Synapse → Anthropic | LGPD art. 33, II, b; subject to the Anthropic Commercial Terms of Service and the Anthropic Data Processing Addendum incorporated into them. | Anthropic Commercial Terms + Data Processing Addendum (linked from [Subprocessors §3](/trust/subprocessors#3-ai-model-providers)). |
 | Synapse → OpenAI | LGPD art. 33, II, b; OpenAI DPA incorporates Standard Contractual Clauses. | OpenAI DPA (linked from [Subprocessors §3](/trust/subprocessors#3-ai-model-providers)). |
 | Synapse → Cerebras | LGPD art. 33, II, b; subject to Cerebras Terms of Use and Privacy Policy commitments cited in [Model Use and Training §4.3](/trust/model-use-and-training#43-cerebras-systems-inc--chunk-enrichment). | Cerebras Terms of Use + Privacy Policy (linked from [Subprocessors §3](/trust/subprocessors#3-ai-model-providers)). |
 | Synapse → managed graph store provider | LGPD art. 33, II, b; provider DPA incorporates Standard Contractual Clauses. | Provider DPA (linked from [Subprocessors §2](/trust/subprocessors#2-cloud-infrastructure-production)). |
@@ -75,6 +77,7 @@ Customer Personal Data Processed in the United States is in principle reachable 
 For EU/EEA/Swiss customers, the **EU–US Data Privacy Framework adequacy decision** (Commission Implementing Decision (EU) 2023/1795 of 10 July 2023) provides an additional adequacy basis where the US importer is DPF-certified. Synapse confirms DPF certification status of each US subprocessor at least annually via the [DPF participant list](https://www.dataprivacyframework.gov/list):
 
 - **Google Cloud Platform** (incl. Firebase Auth) — DPF-certified (verify on the DPF list at engagement).
+- **Anthropic** — DPF certification status to be confirmed at engagement; the SCC-based safeguards in [§3](#3-international-transfer-regime) apply.
 - **OpenAI** — DPF certification status varies; the SCC-based safeguards in [§3](#3-international-transfer-regime) apply.
 - **Cerebras** — DPF certification status to be confirmed at engagement.
 - **Stripe** — DPF-certified (verify at engagement).
@@ -126,12 +129,14 @@ Two alternative regions are on the roadmap. Neither has a committed delivery dat
 - Requires migrating every component in the [per-layer residency table](#1-per-component-residency) to an EU region.
 - OpenAI does not pin a residency region today; the EU posture would require a compensating control for OpenAI embeddings (for example, a zero-retention arrangement with OpenAI, which Graphor does not have today) or replace them with a self-hosted embedding model on the EU footprint.
 - The graph store runs on Graphor's own cloud infrastructure and can be deployed in an EU region.
+- Claude inference runs on the Anthropic API under Anthropic's terms; an EU-only posture would also need an EU inference arrangement with Anthropic.
 
 **Brazil region (São Paulo)** — for LGPD-bound customers that prefer Brazilian residency, or for customers in regulated sectors where Brazilian residency is explicitly required (some federal-government workloads, certain Bacen guidelines). Tradeoffs:
 
 - The cloud infrastructure provider supports the full Graphor stack in the São Paulo region.
 - The graph store runs on Graphor's own cloud infrastructure and can be deployed in the São Paulo region.
 - OpenAI embeddings remain non-region-pinned; same compensating control as the EU case.
+- Claude inference runs on the Anthropic API under Anthropic's terms; a Brazil-only posture would also need a matching inference arrangement with Anthropic.
 
 Customers interested in either region should email [privacy@graphorlm.com](mailto:privacy@graphorlm.com) with a brief description of the residency requirement (regulatory citation, contractual obligation, internal policy). A scoping conversation establishes feasibility, timeline, and any incremental cost surcharge for the alternative region's infrastructure.
 
@@ -148,6 +153,7 @@ Stating these explicitly removes ambiguity for security and privacy reviewers:
 |---------|------|--------|
 | 1.0 | 2026-06-21 | Initial publication. Documents the single-region `us-central1` posture post-migration of the customer-content storage. |
 | 1.1 | 2026-12-08 | Corrected: stored files are kept in the US multi-region storage location (the move to `us-central1` was not done); request traces are stored by a hosted observability provider in the US; the graph store runs in `us-central1`; OpenAI and Cerebras retention restated from each provider's published terms, with the date read, in place of zero-retention statements; the model-hosting platform and its regions are no longer described. |
+| 1.2 | 2026-12-11 | Added Anthropic to the AI model providers, the transfer regime and the DPF list: all Claude inference is sent to the Anthropic API directly, with no inference-region commitment beyond Anthropic's terms. AWS is no longer used for AI inference. The OpenAI and Cerebras rows in §2 now show data sent and retention in separate columns. |
 
 When the production region, the subprocessor region inventory, or the alternative-region roadmap status changes, this table is updated and subscribers to [subprocessors@graphorlm.com](mailto:subprocessors@graphorlm.com) receive an email.
 
