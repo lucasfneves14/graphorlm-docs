@@ -2,7 +2,7 @@
 title: Data Processing Addendum (Template)
 description: "Pre-prepared Data Processing Addendum for customer counter-signature. Incorporates the Trust Center commitments, the no-training clause, pass-through references to upstream DPAs, and Standard Contractual Clauses for international transfer."
 effective_from: "2026-06-21"
-last_updated: "2026-06-21"
+last_updated: "2026-12-11"
 ---
 
 <Warning>
@@ -89,7 +89,7 @@ Synapse implements the technical and organizational measures described in [Annex
 
 ### 3.4 Assistance with Data Subject rights
 
-Synapse provides reasonable assistance to the Customer in fulfilling Data Subject requests under LGPD art. 18 and GDPR art. 15–22. The customer-callable [DSR API](/trust/data-retention#3-the-dsr-api) satisfies the deletion and access dimensions; other requests are routed via [privacy@graphorlm.com](mailto:privacy@graphorlm.com).
+Synapse provides reasonable assistance to the Customer in fulfilling Data Subject requests under LGPD art. 18 and GDPR art. 15–22. Graphor has no dedicated data-subject-request API. Sources can be deleted in the web app or through the [Delete Source](/api-reference/sources/delete) endpoint, and conversations in the web app; access requests and deletion of anything else are routed via [privacy@graphorlm.com](mailto:privacy@graphorlm.com), and support states in writing what can be removed today and what remains (see [Data Retention §2](/trust/data-retention#2-what-a-delete-removes-today) and [§3](/trust/data-retention#3-deletion-requests)).
 
 ### 3.5 Assistance with Controller obligations
 
@@ -97,7 +97,7 @@ Synapse provides reasonable assistance to the Customer in complying with its obl
 
 ### 3.6 No use of Customer Personal Data for Synapse's purposes
 
-Synapse does not use Customer Personal Data for purposes other than providing the Service to the Customer. **Synapse does not use Customer Content (a subset of Customer Personal Data) to train AI models — neither Synapse's own models nor any of its Subprocessors' models in the inference chain** — this commitment is documented in [Model Use and Training](/trust/model-use-and-training) and is binding on Synapse under this DPA, with pass-through commitments from each Subprocessor cited in [§4.4](#44-subprocessor-obligations-and-pass-through-clauses). Operational telemetry that is incidentally collected to operate and improve the Service is subject to the Brazilian PII mask described in [Data Retention §4](/trust/data-retention#4-observability-traces) and is never used for AI-model training.
+Synapse does not use Customer Personal Data for purposes other than providing the Service to the Customer. **Synapse does not use Customer Content (a subset of Customer Personal Data) to train AI models — neither Synapse's own models nor any of its Subprocessors' models in the inference chain** — this commitment is documented in [Model Use and Training](/trust/model-use-and-training) and is binding on Synapse under this DPA, with pass-through commitments from each Subprocessor cited in [§4.4](#44-subprocessor-obligations-and-pass-through-clauses). Operational telemetry and request traces collected to operate and improve the Service are not masked (see [Data Retention §4](/trust/data-retention#4-observability-traces)) and are never used for AI-model training.
 
 ## 4. Subprocessors
 
@@ -117,12 +117,13 @@ The Customer may object in writing within the 30-day window to a proposed Subpro
 
 Each Subprocessor is bound by data-protection obligations no less protective than those in this DPA, through Synapse's contractual relationship with the Subprocessor. Synapse incorporates by reference the following upstream commitments and is responsible to the Customer for the Subprocessor's performance under those commitments:
 
-- **AWS** — the [AWS Data Processing Addendum](https://aws.amazon.com/compliance/gdpr-center/) governs the AWS Bedrock processing; incorporating SCCs.
-- **OpenAI** — the OpenAI DPA governs embedding processing, **with Zero Data Retention enrolled** for the Synapse production org. Synapse commits to (i) audit ZDR enrollment status at least quarterly via the OpenAI dashboard or written confirmation from OpenAI, (ii) notify the Customer **at least 30 days before any planned ZDR disablement** by Synapse, and (iii) notify the Customer **within 24 hours of becoming aware of an unplanned OpenAI-side disablement** of ZDR for the Synapse production org. ZDR loss triggers the Customer's objection right under [§4.3](#43-customer-objection).
-- **Cerebras** — the [Cerebras Terms of Use](https://www.cerebras.ai/terms-of-service) and [Privacy Policy](https://www.cerebras.ai/privacy-policy), including the published no-training and zero-retention commitments.
+- **Anthropic** — the [Anthropic Commercial Terms of Service](https://www.anthropic.com/legal/commercial-terms) and the [Anthropic Data Processing Addendum](https://www.anthropic.com/legal/data-processing-addendum) incorporated into them govern Claude inference on the Anthropic API, including the commitment that Anthropic may not train models on Customer Content; incorporating SCCs. For a Customer that uses its own Anthropic key, Synapse sends that Customer's inference requests to the Anthropic API under the Customer's own key. Under load, a request may be answered by an earlier Claude model on the same Anthropic API, never by another provider.
+- **OpenAI** — the OpenAI DPA governs embedding processing (and reranking, when the Customer enables it). Synapse has no separate zero-retention agreement with OpenAI; OpenAI's published retention for API data applies, as reproduced in [Model Use and Training §4.2](/trust/model-use-and-training#42-openai-llc--embeddings-and-optional-reranker).
+- **Cerebras** — the [Cerebras Terms of Use](https://www.cerebras.ai/terms-of-service) and [Privacy Policy](https://www.cerebras.ai/privacy-policy), including the published no-training position and Cerebras's published statement that it does not retain inference inputs and outputs. Synapse has no separate zero-retention agreement with Cerebras.
 - **Google Cloud Platform** — the [Google Cloud DPA](https://cloud.google.com/terms/data-processing-addendum) for all Google-Cloud-hosted components.
 - **Google Analytics 4** (marketing site only, consent-gated) — the [Google Measurement Controller-Controller Data Protection Terms](https://business.safety.google/adscontrollerterms/), which govern Synapse and Google as **independent controllers** for the analytics relationship (distinct from the Google Cloud DPA above). Loaded only after the visitor grants analytics consent; not loaded on the legal routes.
-- **Neo4j AuraDB** — the [Neo4j DPA](https://neo4j.com/legal/data-protection-addendum/) for the managed graph store.
+- **Neo4j AuraDB** — the [Neo4j DPA](https://neo4j.com/legal/data-protection-addendum/) for the paused copy of the graph store held at Neo4j until it is deleted (see [Subprocessors §2](/trust/subprocessors#2-cloud-infrastructure-production)).
+- **Langfuse** — the Langfuse Cloud terms for the request traces stored in Langfuse Cloud's US region (see [Subprocessors §4](/trust/subprocessors#4-observability)).
 - **Stripe** — the [Stripe DPA](https://stripe.com/legal/dpa) for payment processing.
 - **Firebase Authentication** — covered under the Google Cloud DPA above.
 
@@ -144,11 +145,11 @@ The Customer authorizes Synapse to transfer Customer Personal Data to the region
 
 ### 5.2 Region commitment
 
-Synapse Processes Customer Personal Data in `us-central1` (Iowa, USA) and the US AWS Bedrock regions, as documented in [Data Residency](/trust/data-residency). Synapse notifies the Customer at least 30 days before any change to the primary Processing region takes effect.
+Synapse Processes Customer Personal Data in `us-central1` (Iowa, USA), as documented in [Data Residency](/trust/data-residency). AI model providers, including Anthropic for Claude inference, process the requests sent to them under their own terms, as documented in [Data Residency §2](/trust/data-residency#2-ai-model-providers). Synapse notifies the Customer at least 30 days before any change to the primary Processing region takes effect.
 
 ## 6. Security
 
-Synapse implements and maintains the technical and organizational measures described in [Annex 2](#annex-2--technical-and-organizational-measures), which include encryption at rest (cloud-provider-managed AES-256; customer-managed encryption keys on enterprise request), encryption in transit (TLS 1.2+), logical tenant isolation, per-project API tokens with TTL and audit, and the operational controls inventoried in [Compliance §3](/trust/compliance#3-compensating-controls-inventory).
+Synapse implements and maintains the technical and organizational measures described in [Annex 2](#annex-2--technical-and-organizational-measures), which include encryption at rest (cloud-provider-managed AES-256; customer-managed encryption keys on enterprise request), encryption in transit (TLS 1.2+), logical tenant isolation, per-project API tokens with last-use time and independent revocation, and the operational controls inventoried in [Compliance §3](/trust/compliance#3-compensating-controls-inventory).
 
 The measures will be reviewed periodically and updated as the threat landscape, available technology, and Customer expectations evolve. Synapse does not unilaterally reduce the protections below the level agreed at signature.
 
@@ -202,7 +203,7 @@ If there is a conflict between this DPA and the Agreement on data-protection mat
 Within 30 days of termination of the Agreement, Synapse, at the Customer's election:
 
 - **Returns** the Customer Personal Data in a structured, commonly used, machine-readable format; or
-- **Deletes** the Customer Personal Data per the end-to-end cascade in [Data Retention §2](/trust/data-retention#2-the-delete-cascade), retaining only such copies as are required by Applicable Law (notably Brazilian tax and accounting law for billing records — see [Data Retention §6](/trust/data-retention#6-billing-data)).
+- **Deletes** the Customer Personal Data to the extent deletion is available, as described in [Data Retention §2](/trust/data-retention#2-what-a-delete-removes-today), and states in writing which data remains and for how long; copies required by Applicable Law (notably Brazilian tax and accounting law for billing records — see [Data Retention §6](/trust/data-retention#6-billing-data)) are retained.
 
 Synapse provides written confirmation of the chosen action within 10 business days of completion.
 
@@ -237,15 +238,15 @@ Synapse implements and maintains the technical and organizational measures liste
 |--------------|---------|---------------|
 | Encryption at rest | Cloud-provider-managed AES-256 by default; customer-managed encryption keys available on enterprise request (typical scoping engagement: 4–8 weeks; may carry an incremental fee) | [Trust Center Overview §3](/trust/overview#3-encryption-posture) |
 | Encryption in transit | TLS 1.2+ enforced on every public surface; managed certificates | [Architecture §5](/trust/architecture#5-public-network-surface) |
-| Logical tenant isolation | Single-tenant logical model with per-layer (API, database, graph store, storage, observability) project-scoped enforcement | [Tenant Isolation §1](/trust/tenant-isolation#1-isolation-by-layer) |
-| Identity and access management | Per-project API tokens with TTL + last-used auditing; tier-aware observability access; Project-scoped Synapse-personnel access | [Tenant Isolation §2](/trust/tenant-isolation#2-api-tokens), [Tenant Isolation §6](/trust/tenant-isolation#6-things-that-explicitly-do-happen-at-the-synapse-personnel-layer) |
+| Logical tenant isolation | Single-tenant logical model with project-scoped enforcement at the API, database, graph store and storage layers; request traces carry the Project identifier, but access to them is not scoped per Project | [Tenant Isolation §1](/trust/tenant-isolation#1-isolation-by-layer) |
+| Identity and access management | Per-project API tokens with last-use time and independent revocation (tokens do not expire); access to the observability platform limited to Synapse personnel (and the provider, under its terms) and not scoped per Project | [Tenant Isolation §2](/trust/tenant-isolation#2-api-tokens), [Tenant Isolation §6](/trust/tenant-isolation#6-things-that-explicitly-do-happen-at-the-synapse-personnel-layer) |
 | AI model governance | Contractual no-training commitments from every active provider; tier-based provider declaration; verbatim citations | [Model Use and Training](/trust/model-use-and-training) |
-| Data retention and deletion | Infinite-until-DELETE posture; end-to-end delete cascade; customer-callable DSR API; bounded TTL on observability traces | [Data Retention](/trust/data-retention) |
+| Data retention and deletion | Retention until the Customer deletes; a source delete removes indexed content, while removal of stored files, traces and usage-record file names and full project and organization deletion are planned; deletion requests through the privacy contact; request traces have no automatic expiry yet | [Data Retention](/trust/data-retention) |
 | Security Incident response | 72-hour notification SLA; 14-day post-mortem commitment | [Incident Response](/trust/incident-response) |
 | Subprocessor management | Versioned subprocessor list; 30-day prior-notice commitment | [Subprocessors](/trust/subprocessors) |
 | Vulnerability management | Dependency scanning in CI; security advisory monitoring; at least annual patch review. **No third-party penetration test has been performed yet** — compensating controls and roadmap in [Compliance §3](/trust/compliance#3-compensating-controls-inventory) and [Incident Response §9](/trust/incident-response#9-security-research-and-vulnerability-disclosure) | [Incident Response §9](/trust/incident-response#9-security-research-and-vulnerability-disclosure) |
-| Disaster recovery | Cloud-provider automated backups + point-in-time recovery (7-day window); restore procedure that preserves customer DSR actions | [Data Retention §5](/trust/data-retention#5-backups-and-disaster-recovery) |
-| Audit logging | Today: API-token last-used metadata, payment-processor billing events, usage metering, DSR delete confirmations. Activity log API + UI + export are roadmap; ad-hoc queries via privacy@ within 10 business days | [Audit Logs](/trust/audit-logs) |
+| Disaster recovery | Cloud-provider automated backups + point-in-time recovery (7-day window) for the primary database; daily snapshots and weekly backups of the graph store. A restore from a backup taken before a deletion would bring the deleted data back | [Data Retention §5](/trust/data-retention#5-backups-and-disaster-recovery) |
+| Audit logging | Today: API-token last-used metadata, payment-processor billing events, usage metering, and written confirmations from support for deletion requests made through the privacy contact. Activity log API + UI + export are roadmap; ad-hoc queries via privacy@ within 10 business days | [Audit Logs](/trust/audit-logs) |
 | Personnel security | MFA-required identity provider for production access; hardware-key second factors for persistent privileges; least-privilege role assignment reviewed annually and on joiner/mover/leaver; documented onboarding and offboarding checklists; confidentiality undertaking on hire surviving termination; annual privacy and secure-coding training with attestation; background checks per jurisdiction | [Tenant Isolation §7](/trust/tenant-isolation#7-personnel-security) |
 
 ## Annex 3 — Subprocessors as of signature date
@@ -256,11 +257,11 @@ A material change to this list follows the procedure in [§4.2](#42-material-cha
 
 Current Subprocessor categories (the full per-provider detail is in the Subprocessors page):
 
-- **Cloud infrastructure** — Google Cloud Platform, Amazon Web Services (Bedrock), Neo4j AuraDB.
-- **AI model providers** — Anthropic (via AWS Bedrock), OpenAI (embeddings, ZDR enrolled), Cerebras (chunk enrichment + fast tier, zero retention).
+- **Cloud infrastructure** — Google Cloud Platform, Neo4j AuraDB (paused copy of the graph store, held until it is deleted).
+- **AI model providers** — Anthropic (Claude inference, called directly through the Anthropic API), OpenAI (embeddings), Cerebras (chunk enrichment).
 - **Payment** — Stripe.
 - **Authentication** — Firebase Authentication.
-- **Observability** — Self-hosted Langfuse (tier-aware).
+- **Observability** — Langfuse Cloud (hosted request tracing, US region).
 - **Marketing-site analytics** — Google Analytics (consent-gated; marketing site only; not loaded on legal routes).
 
 ## Annex 4 — International transfer instruments
@@ -344,6 +345,7 @@ By signing below, the Parties agree to be bound by this DPA.
 | Version | Date | Change |
 |---------|------|--------|
 | 1.0 | 2026-06-21 | Initial publication of the DPA template, incorporating the Trust Center commitments, the no-training clause with pass-through references to upstream Subprocessor DPAs (per [Subprocessors §2](/trust/subprocessors#2-cloud-infrastructure-production) and [§3](/trust/subprocessors#3-ai-model-providers)), Standard Contractual Clauses incorporated by reference, and the 72-hour Security Incident notification SLA. |
+| 1.1 | 2026-12-11 | Anthropic is a direct Subprocessor for Claude inference on the Anthropic API ([§4.4](#44-subprocessor-obligations-and-pass-through-clauses), [Annex 3](#annex-3--subprocessors-as-of-signature-date)); Amazon Web Services (Bedrock) removed, as it is no longer used for AI inference; the region commitment in [§5.2](#52-region-commitment) no longer names AWS regions; Cerebras listed for chunk enrichment only. Aligned with the Trust Center as corrected on 2026-12-08: there is no data-subject-request API ([§3.4](#34-assistance-with-data-subject-rights)); request traces are stored on Langfuse Cloud (US), are not masked and have no automatic expiry yet; the OpenAI zero-retention commitments are removed, as Synapse has no zero-retention agreement with OpenAI or Cerebras ([§4.4](#44-subprocessor-obligations-and-pass-through-clauses)); Neo4j holds only a paused copy of the graph store; deletion on termination states what remains ([§13](#13-return-and-deletion-on-termination)); [Annex 2](#annex-2--technical-and-organizational-measures) describes tokens, observability access, retention and restores as they work today. |
 
 ## Contact
 

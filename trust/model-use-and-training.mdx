@@ -2,7 +2,7 @@
 title: Model Use and Training
 description: "How Graphor uses AI models, what customer data reaches which provider, and the contractual commitments that prevent customer content from being used to train any model."
 effective_from: "2026-06-21"
-last_updated: "2026-12-08"
+last_updated: "2026-12-11"
 ---
 
 ## The commitment
@@ -40,6 +40,8 @@ When a user asks a question or runs a structured extraction, Graphor routes the 
 |-----------------|------|----------------|-----------------|
 | `fast` | **Fast tier** | **Anthropic Claude** family, in a faster mode. | Faster answers than the Standard tier. |
 | `balanced`, `accurate` (default), `max` | **Standard tier** | **Anthropic Claude** family. The `thinking_level` controls the reasoning effort applied to the same model, from medium effort up to maximum extended thinking. | Several seconds for `balanced`; tens of seconds for `accurate` and `max` on long-context reasoning. |
+
+Both tiers send the request directly to the **Anthropic API**. For an organization that uses its own Anthropic key, Graphor sends that organization's requests under the organization's own key. Under load, a request may be answered by an earlier Claude model on the same Anthropic API (a fallback model); it is never sent to another provider.
 
 What is sent on each request:
 
@@ -133,6 +135,8 @@ The tier-based declaration in [§1.2](#12-query-time-per-sourcesask-or-data-extr
 | Standard tier inference (`balanced`, `accurate`, `max`) | Anthropic Claude Opus | 2026-06-21 |
 | Reranker (when enabled by the customer) | OpenAI reranking model | 2026-06-21 |
 
+Under load, either tier may be answered by an earlier Claude model on the same Anthropic API, as described in [§1.2](#12-query-time-per-sourcesask-or-data-extraction-request); this is not a change of provider or tier.
+
 Model upgrades within the same tier (for example, a future Claude Opus version) are deployed as part of normal release management; the table above is revised on each upgrade and the [change history](#7-change-history) records the date.
 
 ## 6. What Graphor explicitly does NOT do
@@ -151,6 +155,7 @@ Stating these explicitly removes ambiguity for security and privacy reviewers:
 |---------|------|--------|
 | 1.0 | 2026-06-21 | Initial publication. |
 | 1.1 | 2026-12-08 | Replaced the zero-retention statements with OpenAI's and Cerebras's published retention, with the date read; the hosting platform is no longer named for Anthropic models; the fast tier is served by Anthropic Claude, Cerebras by chunk enrichment only; request tracing described as it runs today (on for every project, unmasked, hosted in the US); stored-file location and deletion corrected. |
+| 1.2 | 2026-12-11 | Query-time inference is sent directly to the Anthropic API, under the organization's own key where an organization uses its own Anthropic key; under load an earlier Claude model on the same API may answer, never another provider. |
 
 When the tier-to-provider mapping, the per-provider citation, or the currently-running model annex changes, this table is updated and subscribers to [subprocessors@graphorlm.com](mailto:subprocessors@graphorlm.com) receive an email.
 

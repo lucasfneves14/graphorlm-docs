@@ -2,7 +2,7 @@
 title: Incident Response
 description: "How Graphor detects, contains, and notifies on security and privacy incidents — including the 72-hour breach-notification SLA, the escalation matrix, and the post-mortem commitment."
 effective_from: "2026-06-21"
-last_updated: "2026-06-21"
+last_updated: "2026-12-11"
 ---
 
 ## The commitment
@@ -27,7 +27,7 @@ For the purposes of this page, "incident" means any event that does or may compr
 | **Confidentiality breach** | Unauthorized access to Customer Content, Derived Content, Account Information, or observability traces. Cross-tenant data exposure. Leaked API token actively exploited by a third party. Inadvertent disclosure to a non-authorized party. | 72 hours from internal confirmation. |
 | **Integrity breach** | Unauthorized modification or destruction of customer data. Cascade of a delete operation to the wrong project. Data corruption that cannot be restored from backup within the recovery objective. | 72 hours from internal confirmation. |
 | **Availability incident affecting customer data** | Total or partial loss of access to customer data for the customer (not a Graphor product outage that resolves without data loss). Backup restore that loses recently written data. | 72 hours from internal confirmation. |
-| **Subprocessor incident affecting customer data** | A confirmed breach reported by AWS, Google Cloud, OpenAI, Cerebras, Stripe, Firebase Auth, Neo4j AuraDB, or any other [subprocessor](/trust/subprocessors) that materially affects customer data on Graphor. | 72 hours from Graphor's receipt of the subprocessor's confirmed notification, plus any time required to identify which customers are affected on Graphor's side. |
+| **Subprocessor incident affecting customer data** | A confirmed breach reported by Google Cloud, Anthropic, OpenAI, Cerebras, Stripe, Firebase Auth, Neo4j AuraDB, or any other [subprocessor](/trust/subprocessors) that materially affects customer data on Graphor. | 72 hours from Graphor's receipt of the subprocessor's confirmed notification, plus any time required to identify which customers are affected on Graphor's side. |
 | Product outage that does NOT affect customer data | Application backend unavailability, ingestion queue backlog, model-provider throttling, certificate renewal issues. | Not subject to the 72-hour SLA — communicated through the standard support channel and the Graphor status surface. |
 
 Severity is determined during triage. Severity 1 (Critical) and Severity 2 (High) incidents always trigger this page's notification path; Severity 3 (Medium) and Severity 4 (Low) follow the standard support channel unless triage escalates them.
@@ -134,6 +134,7 @@ Synapse welcomes good-faith security research on the Graphor production surface.
 | Version | Date | Change |
 |---------|------|--------|
 | 1.0 | 2026-06-21 | Initial publication. Documents the 72-hour breach-notification SLA, the [privacy@graphorlm.com](mailto:privacy@graphorlm.com) channel, the triage and containment process, and the 14-day post-mortem commitment. |
+| 1.1 | 2026-12-11 | Subprocessor examples updated: Anthropic added, AWS removed (no longer used for AI inference). |
 
 When the SLA, the escalation matrix, the contact channel, or the incident categories change, this table is updated and subscribers to [subprocessors@graphorlm.com](mailto:subprocessors@graphorlm.com) receive an email.
 

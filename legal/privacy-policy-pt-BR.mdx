@@ -2,7 +2,7 @@
 title: Política de Privacidade
 description: "Como a Graphor (operada pela SYNAPSE INOVAÇÃO E TECNOLOGIA LTDA.) coleta, utiliza, retém e compartilha dados pessoais — e como os titulares de dados exercem seus direitos nos termos da LGPD, do GDPR e regimes equivalentes."
 effective_from: "2026-06-21"
-last_updated: "2026-06-21"
+last_updated: "2026-12-11"
 ---
 
 <Note>
@@ -58,7 +58,7 @@ Utilizamos cada categoria de dados pessoais somente para as finalidades listadas
 | Dados de Pagamento | Processar pagamentos; emitir notas e recibos; cumprir obrigações tributárias e contábeis brasileiras de retenção de documentos. |
 | Dados de Eventos, Concursos e Pesquisas | Administrar o evento, concurso ou pesquisa; responder à sua submissão; comunicar-se com você. |
 | Dados de Feedback e Suporte | Investigar e responder às suas dúvidas; aprimorar o Serviço. |
-| Telemetria Operacional | Operar e monitorar o Serviço; detectar e prevenir abusos; investigar incidentes; melhorar performance e confiabilidade. Identificadores presentes na telemetria são mascarados pelo regex de PII brasileiro descrito em [Data Retention §4](/trust/data-retention#4-observability-traces). |
+| Telemetria Operacional | Operar e monitorar o Serviço; detectar e prevenir abusos; investigar incidentes; melhorar performance e confiabilidade. A telemetria operacional e os traces de requisições não são mascarados; ver [Data Retention §1](/trust/data-retention#1-retention-by-data-category) e [§4](/trust/data-retention#4-observability-traces). |
 | Analytics do site institucional | Compreender o tráfego do site e a efetividade do conteúdo — somente com consentimento e somente nas rotas não-legais. |
 
 ## 5. Bases legais para o tratamento
@@ -80,11 +80,11 @@ Compartilhamos dados pessoais com os suboperadores listados na nossa página de 
 
 Em resumo, os suboperadores estão organizados nos seguintes grupos:
 
-- **Infraestrutura em nuvem** — Google Cloud Platform (hospedagem em produção), Amazon Web Services (servir modelos de IA via Bedrock), Neo4j AuraDB (banco de grafo gerenciado).
-- **Provedores de modelos de IA** — Anthropic (via AWS Bedrock), OpenAI (embeddings), Cerebras (enriquecimento de trechos e tier rápido).
+- **Infraestrutura em nuvem** — Google Cloud Platform (hospedagem em produção), Neo4j AuraDB (hospedagem gerenciada do banco de grafo até dezembro de 2026; o banco de grafo agora roda no Google Cloud, e uma cópia pausada permanece na Neo4j até ser eliminada).
+- **Provedores de modelos de IA** — Anthropic (modelos Claude, acessados diretamente pela API da Anthropic para todas as respostas a perguntas e extrações de dados), OpenAI (embeddings), Cerebras (enriquecimento de trechos).
 - **Pagamento** — Stripe (assinaturas e faturamento).
 - **Autenticação** — Firebase Authentication (login Google).
-- **Observabilidade** — Langfuse self-hosted (rastreamento operacional).
+- **Observabilidade** — Langfuse Cloud (rastreamento hospedado de requisições, região dos EUA).
 - **Analytics do site institucional** — Google Analytics 4 (gated por consentimento, somente no site institucional; regido pelo Google Measurement Controller-Controller Data Protection Terms — ver [§10](#10-transferência-internacional-de-dados-pessoais)).
 
 Inscreva-se em [subprocessors@graphorlm.com](mailto:subprocessors@graphorlm.com) para ser notificado com pelo menos 30 dias de antecedência sobre alterações materiais na lista de suboperadores, exceto quando uma alteração imediata for necessária para remediar um incidente de segurança.
@@ -95,13 +95,13 @@ Não vendemos dados pessoais nem os compartilhamos para publicidade comportament
 
 Retemos dados pessoais somente pelo tempo necessário para cumprir as finalidades para as quais foram coletados, sujeito a períodos maiores quando exigido por lei — incluindo obrigações brasileiras de retenção fiscal de **5 anos sob o CTN art. 173** (decadência) e **CC art. 206, § 5º** (prescrição quinquenal para cobrança de créditos), além dos prazos específicos para NFS-e e ICMS sob a legislação tributária estadual e municipal aplicável.
 
-As regras específicas de retenção por categoria de dado — incluindo a postura **retenção indefinida até a DELEÇÃO explícita** para Conteúdo do Cliente e Conversações, e o TTL limitado para traces de observabilidade — estão documentadas em detalhe na página [Data Retention](/trust/data-retention).
+As regras específicas de retenção por categoria de dado — incluindo a postura de **retenção até a eliminação** para Conteúdo do Cliente e Conversações, o que uma eliminação remove hoje e o que permanece, e o fato de que os traces de requisições ainda não expiram automaticamente — estão documentadas em detalhe na página [Data Retention](/trust/data-retention).
 
 Você pode solicitar a eliminação a qualquer momento:
 
-- **Fontes e conversações** via [DSR API](/trust/data-retention#3-the-dsr-api) (`DELETE /api/v1/sources/{file_id}` e `DELETE /api/v1/conversations/{conversation_id}`).
-- **Traces de observabilidade** via a mesma DSR API (`DELETE /api/v1/dsr/traces`).
-- **Eliminação de conta** enviando e-mail para [privacy@graphorlm.com](mailto:privacy@graphorlm.com) — a Synapse processa a eliminação em até **15 dias corridos** da solicitação, aplicando o prazo da LGPD art. 19, II (confirmação/acesso) por analogia como melhor prática. Ver [Data Retention §1](/trust/data-retention#1-retention-by-data-category).
+- **Fontes** no aplicativo web ou pelo endpoint [Delete Source](/api-reference/sources/delete), e **conversações** no aplicativo web. O que uma eliminação remove hoje, e o que permanece, está descrito em [Data Retention §2](/trust/data-retention#2-what-a-delete-removes-today).
+- **Tudo o que o produto não elimina**, incluindo os traces de requisições (que não são eliminados junto com uma conversação ou uma fonte), por e-mail para [privacy@graphorlm.com](mailto:privacy@graphorlm.com). O suporte informa por escrito o que pode ser removido hoje e o que permanece. Ver [Data Retention §3](/trust/data-retention#3-deletion-requests).
+- **Eliminação de conta** por e-mail para [privacy@graphorlm.com](mailto:privacy@graphorlm.com) — em até **15 dias corridos** da solicitação, a Synapse desativa o acesso à conta e revoga seus tokens de API, aplicando o prazo da LGPD art. 19, II (confirmação/acesso) por analogia como melhor prática. A remoção do endereço de e-mail e do nome da conta dos registros da Graphor está planejada. Ver [Data Retention §2](/trust/data-retention#2-what-a-delete-removes-today).
 
 Documentos fiscais são retidos pelo prazo exigido pela legislação tributária e contábil brasileira, mesmo após a eliminação da conta.
 
@@ -123,8 +123,8 @@ Nos termos da LGPD art. 18 e do GDPR art. 15–22, você tem os seguintes direit
 |---------|------------------|---------------|
 | **Confirmação e acesso** (LGPD art. 18, I e II / GDPR art. 15) | Confirmar que processamos seus dados pessoais; acessar uma cópia desses dados. | E-mail para [privacy@graphorlm.com](mailto:privacy@graphorlm.com). |
 | **Correção** (LGPD art. 18, III / GDPR art. 16) | Corrigir dados incompletos, inexatos ou desatualizados. | Editar em sua conta ou enviar e-mail para [privacy@graphorlm.com](mailto:privacy@graphorlm.com). |
-| **Eliminação** (LGPD art. 18, VI / GDPR art. 17) | Eliminar dados pessoais que não precisamos mais, sujeito a obrigações legais de retenção. | Usar a [DSR API](/trust/data-retention#3-the-dsr-api) ou enviar e-mail para [privacy@graphorlm.com](mailto:privacy@graphorlm.com) para eliminação de conta. |
-| **Portabilidade** (LGPD art. 18, V / GDPR art. 20) | Receber seus dados em formato estruturado, de uso comum e leitura por máquina. O pacote de exportação inclui: Fontes originais conforme enviadas; unidades derivadas em JSON; transcrições de conversações em JSON; metadados da conta em JSON; entregue como bundle de URL assinada com manifest e checksum. | E-mail para [privacy@graphorlm.com](mailto:privacy@graphorlm.com) — exportação manual é entregue em **15 dias corridos** da solicitação, aplicando o prazo da LGPD art. 19, II (confirmação/acesso) por analogia à portabilidade do art. 18, V como melhor prática. Um endpoint self-service `POST /api/v1/dsr/export` está no roadmap. |
+| **Eliminação** (LGPD art. 18, VI / GDPR art. 17) | Eliminar dados pessoais que não precisamos mais, sujeito a obrigações legais de retenção. | Eliminar fontes no aplicativo web ou pelo endpoint [Delete Source](/api-reference/sources/delete), e conversações no aplicativo web; enviar e-mail para [privacy@graphorlm.com](mailto:privacy@graphorlm.com) para todo o resto, incluindo a eliminação de conta. O que uma eliminação remove hoje está em [Data Retention §2](/trust/data-retention#2-what-a-delete-removes-today). |
+| **Portabilidade** (LGPD art. 18, V / GDPR art. 20) | Receber seus dados em formato estruturado, de uso comum e leitura por máquina. | E-mail para [privacy@graphorlm.com](mailto:privacy@graphorlm.com) — a Graphor não oferece exportação self-service hoje; a Synapse prepara a exportação manualmente e a entrega em até **15 dias corridos** da solicitação, aplicando o prazo da LGPD art. 19, II (confirmação/acesso) por analogia à portabilidade do art. 18, V como melhor prática. Uma exportação self-service está no roadmap. |
 | **Bloqueio / limitação** (LGPD art. 18, IV — componente "bloqueio" / GDPR art. 18) | Sob a LGPD art. 18, IV, o titular pode requerer bloqueio, anonimização ou eliminação de dados desnecessários, excessivos ou tratados em desconformidade (a LGPD não possui equivalente direto à "limitação do tratamento" do GDPR art. 18); sob o GDPR art. 18, restringir o tratamento enquanto a precisão é verificada ou uma oposição é avaliada. | E-mail para [privacy@graphorlm.com](mailto:privacy@graphorlm.com). |
 | **Oposição** (LGPD art. 18, § 2º / GDPR art. 21) | Sob a LGPD art. 18, § 2º, opor-se a tratamento realizado com fundamento em uma das hipóteses de dispensa de consentimento em caso de descumprimento da LGPD; sob o GDPR art. 21, opor-se a tratamento baseado em legítimo interesse ou para marketing direto (sem equivalente direto na LGPD). | E-mail para [privacy@graphorlm.com](mailto:privacy@graphorlm.com). |
 | **Revogação do consentimento** (LGPD art. 8º, § 5º / GDPR art. 7(3)) | Revogar consentimento para tratamentos baseados em consentimento, sem afetar tratamentos lícitos anteriores. | Ajustar o banner de cookies ou suas preferências de comunicação; enviar e-mail para [privacy@graphorlm.com](mailto:privacy@graphorlm.com) para outros tratamentos baseados em consentimento. |
@@ -141,9 +141,9 @@ Nos termos da LGPD art. 33, II, b (cláusulas contratuais específicas ou cláus
 
 - **Google Cloud Data Processing Addendum**, incorporando as Standard Contractual Clauses 2021/914 (cobre a infraestrutura em nuvem de produção, incluindo identidade).
 - **Google Measurement Controller-Controller Data Protection Terms** (aplicáveis apenas em visitas ao site institucional com consentimento, quando o Google Analytics 4 é carregado).
-- **AWS Data Processing Addendum**, incorporando as Standard Contractual Clauses (cobre AWS Bedrock).
-- **OpenAI Data Processing Addendum**, com inscrição no Zero Data Retention.
-- **Termos e Política de Privacidade da Cerebras**, com compromisso explícito de zero retenção.
+- **Termos Comerciais de Serviço e Data Processing Addendum da Anthropic**, incorporando as Standard Contractual Clauses (cobre a inferência dos modelos Claude na API da Anthropic).
+- **OpenAI Data Processing Addendum**, incorporando as Standard Contractual Clauses. A Graphor não tem acordo separado de retenção zero com a OpenAI.
+- **Termos e Política de Privacidade da Cerebras**, incluindo a declaração publicada da Cerebras de que não retém as entradas e saídas de inferência. A Graphor não tem acordo separado de retenção zero com a Cerebras.
 - **Stripe Data Processing Addendum**, incorporando as Standard Contractual Clauses.
 - **Neo4j AuraDB Data Processing Addendum**, incorporando as Standard Contractual Clauses.
 
@@ -151,7 +151,7 @@ Clientes no Espaço Econômico Europeu, Suíça ou Reino Unido: as Standard Cont
 
 ## 11. Segurança
 
-Protegemos os dados pessoais com controles padrão de indústria — incluindo criptografia em repouso (AES-256 com chaves gerenciadas pelo provedor de nuvem por padrão; chaves de criptografia gerenciadas pelo cliente mediante solicitação na tier enterprise), criptografia em trânsito (TLS 1.2+), isolamento lógico de tenants, tokens de API por projeto com TTL e auditoria, e SLA de notificação de incidentes de 72 horas. O inventário completo está no [Trust Center](/trust/overview).
+Protegemos os dados pessoais com controles padrão de indústria — incluindo criptografia em repouso (AES-256 com chaves gerenciadas pelo provedor de nuvem por padrão; chaves de criptografia gerenciadas pelo cliente mediante solicitação na tier enterprise), criptografia em trânsito (TLS 1.2+), isolamento lógico de tenants, tokens de API por projeto com registro do último uso e revogação independente, e SLA de notificação de incidentes de 72 horas. O inventário completo está no [Trust Center](/trust/overview).
 
 Nenhum sistema é completamente seguro. Quando sofremos um incidente de segurança confirmado que afete seus dados pessoais, notificamos você em até 72 horas após a confirmação interna, conforme nosso compromisso em [Incident Response](/trust/incident-response).
 
@@ -176,6 +176,7 @@ Podemos atualizar esta Política periodicamente. Quando o fizermos, a data de "�
 
 | Versão | Data | Alteração |
 |--------|------|-----------|
+| 2.1 | 2026-12-11 | A Anthropic passa a constar como provedora direta de modelos de IA: a inferência dos modelos Claude é enviada à API da Anthropic. Amazon Web Services (Bedrock) removida: deixou de ser utilizada para inferência de IA. Cerebras listada somente para enriquecimento de trechos; a Neo4j mantém apenas uma cópia pausada do banco de grafo. Alinhada ao Trust Center conforme corrigido em 2026-12-08: os traces de requisições são armazenados no Langfuse Cloud (EUA), não são mascarados e ainda não expiram automaticamente; a eliminação é feita pelo aplicativo web, pelo endpoint Delete Source e pelo contato de privacidade (não existe API de solicitações de titulares); o que a eliminação de conta faz hoje; a exportação é preparada manualmente mediante solicitação; não há acordo de retenção zero com a OpenAI nem com a Cerebras; os tokens de API não expiram. |
 | 2.0 | 2026-06-21 | Reescrita abrangente. Alinhada com os direitos da LGPD art. 18 e do GDPR art. 15–22. Documenta o compromisso de não-treinamento, a postura tier-aware de observabilidade, a DSR API, o regime de transferência internacional e a postura de consentimento para cookies. Remove referências a suboperadores que não fazem mais parte da stack de produção. |
 | 1.0 | 2025-10-07 | Versão anterior (legada). |
 
