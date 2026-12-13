@@ -160,7 +160,7 @@ import time
 import requests
 
 API = "https://sources.graphorlm.com"
-HEADERS = {"Authorization": "Bearer grlm_your_api_token_here"}
+HEADERS = {"Authorization": "Bearer grlm-your_api_token_here"}
 
 def delete_and_wait(file_id, max_wait_s=900):
     response = requests.delete(
@@ -218,7 +218,7 @@ const deleteSource = async (apiToken, fileId) => {
 };
 
 // Usage
-deleteSource('grlm_your_api_token_here', 'file_abc123')
+deleteSource('grlm-your_api_token_here', 'file_abc123')
   .then(result => console.log('Source deleted:', result.file_id))
   .catch(error => console.error('Error:', error));
 ```
@@ -257,20 +257,20 @@ def safe_delete_source(api_token, file_id):
         return None
 
 # Usage
-result = delete_source("grlm_your_api_token_here", "file_abc123")
+result = delete_source("grlm-your_api_token_here", "file_abc123")
 ```
 
 ### cURL
 
 ```bash
 curl -X DELETE https://sources.graphorlm.com/delete \
-  -H "Authorization: Bearer grlm_your_api_token_here" \
+  -H "Authorization: Bearer grlm-your_api_token_here" \
   -H "Content-Type: application/json" \
   -d '{"file_id":"file_abc123"}'
 
 # Answer at once (202, status "deleting") and follow the delete in the list
 curl -X DELETE https://sources.graphorlm.com/delete \
-  -H "Authorization: Bearer grlm_your_api_token_here" \
+  -H "Authorization: Bearer grlm-your_api_token_here" \
   -H "Content-Type: application/json" \
   -d '{"file_id":"file_abc123","wait":false}'
 ```
@@ -323,7 +323,7 @@ A refusal has a human-readable `detail`; the coded ones also carry a stable `cod
     **Cause**: API token is invalid, revoked, or malformed
     
     **Solutions**:
-    - Check your API token format (should start with "grlm_")
+    - Check your API token format (should start with "grlm-")
     - Verify the token hasn't been revoked in the dashboard
     - Ensure correct Authorization header format
   </Accordion>
@@ -482,7 +482,7 @@ def safe_batch_delete(api_token: str, file_ids: List[str], confirm_each: bool = 
     return results
 
 # Usage
-results = safe_batch_delete("grlm_your_token", ["file_id_1", "file_id_2"])
+results = safe_batch_delete("grlm-your_token", ["file_id_1", "file_id_2"])
 ```
 
 ### Project Cleanup Tool
@@ -581,7 +581,7 @@ class ProjectCleanupTool {
 }
 
 // Usage
-const cleanup = new ProjectCleanupTool('grlm_your_token');
+const cleanup = new ProjectCleanupTool('grlm-your_token');
 
 // Clean up failed sources
 cleanup.cleanupFailedSources()
@@ -708,7 +708,7 @@ class DocumentLifecycleManager:
         }
 
 # Usage examples
-manager = DocumentLifecycleManager("grlm_your_token")
+manager = DocumentLifecycleManager("grlm-your_token")
 
 # Archive large files over 50MB
 result = manager.archive_by_criteria(
@@ -745,7 +745,7 @@ result = manager.archive_by_criteria(
     **Causes**: Invalid token, token revoked, or wrong project access
     
     **Solutions**:
-    - Verify API token format (should start with "grlm_")
+    - Verify API token format (should start with "grlm-")
     - Check token status in the Graphor dashboard
     - Ensure token has delete permissions for the project
     - Try regenerating the API token if needed

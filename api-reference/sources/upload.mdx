@@ -123,14 +123,14 @@ The build status does not report the folder. To check where sources landed, list
 
 ```bash
 curl -X POST https://sources.graphorlm.com/ingest-file \
-  -H "Authorization: Bearer grlm_your_api_token_here" \
+  -H "Authorization: Bearer grlm-your_api_token_here" \
   -F "file=@contract.pdf" \
   -F "folder=Contracts/2026"
 ```
 
 ```bash
 curl -X POST https://sources.graphorlm.com/ingest-url \
-  -H "Authorization: Bearer grlm_your_api_token_here" \
+  -H "Authorization: Bearer grlm-your_api_token_here" \
   -H "Content-Type: application/json" \
   -d '{"url": "https://example.com/terms", "folder": "Policies"}'
 ```
@@ -483,7 +483,7 @@ const ingestFile = async (apiToken, filePath) => {
 };
 
 // Usage: get build_id, then poll get_build_status until success
-const buildId = await ingestFile("grlm_your_api_token_here", "./document.pdf");
+const buildId = await ingestFile("grlm-your_api_token_here", "./document.pdf");
 console.log("Build ID:", buildId);
 ```
 
@@ -505,7 +505,7 @@ def ingest_file(api_token, file_path, partition_method=None):
     return response.json()["build_id"]
 
 # Usage
-build_id = ingest_file("grlm_your_api_token_here", "document.pdf")
+build_id = ingest_file("grlm-your_api_token_here", "document.pdf")
 print("Build ID:", build_id)
 ```
 
@@ -513,7 +513,7 @@ print("Build ID:", build_id)
 
 ```bash
 curl -X POST https://sources.graphorlm.com/ingest-file \
-  -H "Authorization: Bearer grlm_your_api_token_here" \
+  -H "Authorization: Bearer grlm-your_api_token_here" \
   -F "file=@document.pdf"
 ```
 
@@ -521,7 +521,7 @@ curl -X POST https://sources.graphorlm.com/ingest-file \
 
 ```bash
 curl -X POST https://sources.graphorlm.com/ingest-file \
-  -H "Authorization: Bearer grlm_your_api_token_here" \
+  -H "Authorization: Bearer grlm-your_api_token_here" \
   -F "file=@document.pdf" \
   -F "method=balanced"
 ```
@@ -530,7 +530,7 @@ curl -X POST https://sources.graphorlm.com/ingest-file \
 
 ```bash
 curl -X POST https://sources.graphorlm.com/ingest-file \
-  -H "Authorization: Bearer grlm_your_api_token_here" \
+  -H "Authorization: Bearer grlm-your_api_token_here" \
   -F "file=@document.pdf" \
   -F "enrichment=none" \
   -F "indexing=none"
@@ -657,7 +657,7 @@ def ingest_url(api_token, url, crawl_urls=False, partition_method=None):
 
 ```bash
 curl -X POST https://sources.graphorlm.com/ingest-url \
-  -H "Authorization: Bearer grlm_your_api_token_here" \
+  -H "Authorization: Bearer grlm-your_api_token_here" \
   -H "Content-Type: application/json" \
   -d '{"url":"https://example.com/","crawlUrls":false}'
 ```
@@ -764,7 +764,7 @@ def ingest_github(api_token, repo_url):
 
 ```bash
 curl -X POST https://sources.graphorlm.com/ingest-github \
-  -H "Authorization: Bearer grlm_your_api_token_here" \
+  -H "Authorization: Bearer grlm-your_api_token_here" \
   -H "Content-Type: application/json" \
   -d '{"url":"https://github.com/owner/repo"}'
 ```
@@ -869,7 +869,7 @@ def ingest_youtube(api_token, video_url):
 
 ```bash
 curl -X POST https://sources.graphorlm.com/ingest-youtube \
-  -H "Authorization: Bearer grlm_your_api_token_here" \
+  -H "Authorization: Bearer grlm-your_api_token_here" \
   -H "Content-Type: application/json" \
   -d '{"url":"https://www.youtube.com/watch?v=VIDEO_ID"}'
 ```

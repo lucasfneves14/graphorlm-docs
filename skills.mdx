@@ -58,7 +58,7 @@ The quickest way to install:
 Set your API key when prompted:
 
 ```bash
-export GRAPHOR_API_KEY="grlm_your_api_key_here"
+export GRAPHOR_API_KEY="grlm-your_api_key_here"
 ```
 
 <Warning>
@@ -171,13 +171,13 @@ Background knowledge skill for writing Python code with the Graphor SDK.
 All skills require a valid Graphor API key. Set it as an environment variable:
 
 ```bash
-export GRAPHOR_API_KEY="grlm_your_api_key_here"
+export GRAPHOR_API_KEY="grlm-your_api_key_here"
 ```
 
 The bundled `.mcp.json` uses `${GRAPHOR_API_KEY}` expansion to read this value automatically.
 
 <Note>
-  If MCP operations return authentication errors, the key is not set correctly. Run `export GRAPHOR_API_KEY="grlm_..."` and restart your agent tool.
+  If MCP operations return authentication errors, the key is not set correctly. Run `export GRAPHOR_API_KEY="grlm-..."` and restart your agent tool.
 </Note>
 
 <Note>
@@ -253,10 +253,10 @@ graphor-skills/
     **Causes**: `GRAPHOR_API_KEY` environment variable not set or incorrect
     
     **Solutions**:
-    - Run `export GRAPHOR_API_KEY="grlm_your_api_key_here"` in your terminal
+    - Run `export GRAPHOR_API_KEY="grlm-your_api_key_here"` in your terminal
     - Add it to `~/.bashrc` or `~/.zshrc` for persistence
     - Restart your agent tool after setting the variable
-    - Verify the key starts with `grlm_`
+    - Verify the key starts with `grlm-`
   </Accordion>
   
   <Accordion icon="plug" title="MCP server not connecting">

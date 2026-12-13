@@ -177,12 +177,12 @@ const listSources = async (apiToken, fileIds = null) => {
 };
 
 // Usage: list all sources
-listSources("grlm_your_api_token_here").then((sources) => {
+listSources("grlm-your_api_token_here").then((sources) => {
   sources.forEach((s) => console.log(`${s.file_name} - ${s.status}`));
 });
 
 // Usage: filter by file_ids
-listSources("grlm_your_api_token_here", ["file_abc123", "file_def456"]);
+listSources("grlm-your_api_token_here", ["file_abc123", "file_def456"]);
 ```
 
 ### Python
@@ -201,12 +201,12 @@ def list_sources(api_token, file_ids=None):
     return response.json()
 
 # Usage: list all sources
-sources = list_sources("grlm_your_api_token_here")
+sources = list_sources("grlm-your_api_token_here")
 for source in sources:
     print(f"{source['file_name']} - {source['status']}")
 
 # Usage: filter by file_ids
-sources = list_sources("grlm_your_api_token_here", file_ids=["file_abc123", "file_def456"])
+sources = list_sources("grlm-your_api_token_here", file_ids=["file_abc123", "file_def456"])
 ```
 
 ### cURL
@@ -214,31 +214,31 @@ sources = list_sources("grlm_your_api_token_here", file_ids=["file_abc123", "fil
 ```bash
 # List all sources
 curl -X GET https://sources.graphorlm.com \
-  -H "Authorization: Bearer grlm_your_api_token_here"
+  -H "Authorization: Bearer grlm-your_api_token_here"
 ```
 
 ```bash
 # List only specific sources (repeat file_ids for each)
 curl -X GET "https://sources.graphorlm.com?file_ids=file_abc123&file_ids=file_def456" \
-  -H "Authorization: Bearer grlm_your_api_token_here"
+  -H "Authorization: Bearer grlm-your_api_token_here"
 ```
 
 ```bash
 # Everything in Contracts and below
 curl -G https://sources.graphorlm.com \
   --data-urlencode "folder=Contracts" \
-  -H "Authorization: Bearer grlm_your_api_token_here"
+  -H "Authorization: Bearer grlm-your_api_token_here"
 
 # Only the sources directly in Contracts/2026
 curl -G https://sources.graphorlm.com \
   --data-urlencode "folder=Contracts/2026" \
   --data-urlencode "recursive=false" \
-  -H "Authorization: Bearer grlm_your_api_token_here"
+  -H "Authorization: Bearer grlm-your_api_token_here"
 
 # Only the sources at the top level
 curl -G https://sources.graphorlm.com \
   --data-urlencode "folder=/" \
-  -H "Authorization: Bearer grlm_your_api_token_here"
+  -H "Authorization: Bearer grlm-your_api_token_here"
 ```
 
 ```python
@@ -257,7 +257,7 @@ def list_folder(api_token, folder, recursive=True):
         raise RuntimeError("The API did not apply the folder filter")
     return sources
 
-for source in list_folder("grlm_your_api_token_here", "Contracts"):
+for source in list_folder("grlm-your_api_token_here", "Contracts"):
     print(f"{source['folder']}/{source['file_name']}")
 ```
 
@@ -303,7 +303,7 @@ def analyze_sources(sources):
         "total_size_mb": round(total_size / (1024 * 1024), 2),
     }
 
-sources = list_sources("grlm_your_token")
+sources = list_sources("grlm-your_token")
 analysis = analyze_sources(sources)
 print("Analysis:", analysis)
 ```
@@ -370,7 +370,7 @@ def project_health_check(api_token):
         return {'error': str(e), 'timestamp': datetime.now().isoformat()}
 
 # Usage
-health = project_health_check("grlm_your_token")
+health = project_health_check("grlm-your_token")
 print(f"Project Health Report: {health}")
 ```
 
@@ -447,7 +447,7 @@ class SourceManager {
 }
 
 // Usage
-const manager = new SourceManager('grlm_your_token');
+const manager = new SourceManager('grlm-your_token');
 manager.getDashboardData()
   .then(dashboard => console.log('Dashboard:', dashboard))
   .catch(error => console.error('Error:', error));
@@ -496,7 +496,7 @@ class ProcessingPipeline:
             # Implement retry logic here if needed
 
 # Usage
-pipeline = ProcessingPipeline("grlm_your_token")
+pipeline = ProcessingPipeline("grlm-your_token")
 # pipeline.monitor_and_process()  # Uncomment to run monitoring
 ```
 

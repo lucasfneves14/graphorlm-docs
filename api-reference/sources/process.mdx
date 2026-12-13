@@ -194,7 +194,7 @@ const reprocessSource = async (apiToken, fileId, partitionMethod = "fast") => {
 
 // Usage: get build_id, then poll Get build status until success
 const buildId = await reprocessSource(
-  "grlm_your_api_token_here",
+  "grlm-your_api_token_here",
   "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
   "balanced"
 );
@@ -219,7 +219,7 @@ def reprocess_source(api_token, file_id, partition_method="fast"):
 
 # Usage
 build_id = reprocess_source(
-    "grlm_your_api_token_here",
+    "grlm-your_api_token_here",
     "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
     "balanced",
 )
@@ -230,7 +230,7 @@ print("Build ID:", build_id)
 
 ```bash
 curl -X POST https://sources.graphorlm.com/reprocess \
-  -H "Authorization: Bearer grlm_your_api_token_here" \
+  -H "Authorization: Bearer grlm-your_api_token_here" \
   -H "Content-Type: application/json" \
   -d '{"file_id":"a1b2c3d4-e5f6-7890-abcd-ef1234567890","method":"balanced"}'
 ```

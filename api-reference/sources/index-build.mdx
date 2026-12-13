@@ -122,7 +122,7 @@ const indexBuild = async (apiToken, fileId, buildId = undefined) => {
 
 // Usage: index the source's active build
 const result = await indexBuild(
-  "grlm_your_api_token_here",
+  "grlm-your_api_token_here",
   "f47ac10b-58cc-4372-a567-0e02b2c3d479"
 );
 console.log("Chunks indexed:", result.chunks_indexed);
@@ -147,7 +147,7 @@ def index_build(api_token, file_id, build_id=None):
     return response.json()
 
 # Usage: index the source's active build
-result = index_build("grlm_your_api_token_here", "f47ac10b-58cc-4372-a567-0e02b2c3d479")
+result = index_build("grlm-your_api_token_here", "f47ac10b-58cc-4372-a567-0e02b2c3d479")
 print("Chunks indexed:", result["chunks_indexed"])
 ```
 
@@ -155,7 +155,7 @@ print("Chunks indexed:", result["chunks_indexed"])
 
 ```bash
 curl -X POST https://sources.graphorlm.com/index \
-  -H "Authorization: Bearer grlm_your_api_token_here" \
+  -H "Authorization: Bearer grlm-your_api_token_here" \
   -H "Content-Type: application/json" \
   -d '{"file_id":"f47ac10b-58cc-4372-a567-0e02b2c3d479"}'
 ```
