@@ -132,7 +132,7 @@ Returns every folder of the project: folders created empty, folders that hold so
 
 ```bash
 curl https://sources.graphorlm.com/folders \
-  -H "Authorization: Bearer grlm_your_api_token_here"
+  -H "Authorization: Bearer grlm-your_api_token_here"
 ```
 
 ```python
@@ -147,7 +147,7 @@ def list_folders(api_token):
     response.raise_for_status()
     return [item["folder"] for item in response.json()["folders"]]
 
-print(list_folders("grlm_your_api_token_here"))
+print(list_folders("grlm-your_api_token_here"))
 ```
 
 ```javascript
@@ -208,7 +208,7 @@ Creates a folder, and the folders above it, that stays listed while it is empty.
 
 ```bash
 curl -X POST https://sources.graphorlm.com/create-folder \
-  -H "Authorization: Bearer grlm_your_api_token_here" \
+  -H "Authorization: Bearer grlm-your_api_token_here" \
   -H "Content-Type: application/json" \
   -d '{"folder": "Contracts/2026"}'
 ```
@@ -270,7 +270,7 @@ Renames a folder, or moves it under another folder, with everything in it: its s
 
 ```bash
 curl -X POST https://sources.graphorlm.com/rename-folder \
-  -H "Authorization: Bearer grlm_your_api_token_here" \
+  -H "Authorization: Bearer grlm-your_api_token_here" \
   -H "Content-Type: application/json" \
   -d '{"folder": "Contracts/2026", "new_folder": "Archive/2026"}'
 ```
@@ -334,7 +334,7 @@ Removes a folder and moves its sources and subfolders into the folder above it (
 
 ```bash
 curl -X POST https://sources.graphorlm.com/remove-folder \
-  -H "Authorization: Bearer grlm_your_api_token_here" \
+  -H "Authorization: Bearer grlm-your_api_token_here" \
   -H "Content-Type: application/json" \
   -d '{"folder": "Contracts/2026"}'
 ```
@@ -393,7 +393,7 @@ Deletes a folder that holds no source, together with the empty folders below it.
 
 ```bash
 curl -X POST https://sources.graphorlm.com/delete-folder \
-  -H "Authorization: Bearer grlm_your_api_token_here" \
+  -H "Authorization: Bearer grlm-your_api_token_here" \
   -H "Content-Type: application/json" \
   -d '{"folder": "Contracts/2026"}'
 ```
@@ -452,7 +452,7 @@ Moves up to 1,000 sources to a folder, or to the top level with `""` or `"/"`. A
 
 ```bash
 curl -X POST https://sources.graphorlm.com/move-sources \
-  -H "Authorization: Bearer grlm_your_api_token_here" \
+  -H "Authorization: Bearer grlm-your_api_token_here" \
   -H "Content-Type: application/json" \
   -d '{"file_ids": ["file_abc123", "file_def456"], "folder": "Contracts/2026"}'
 ```
@@ -460,7 +460,7 @@ curl -X POST https://sources.graphorlm.com/move-sources \
 ```bash
 # Back to the top level
 curl -X POST https://sources.graphorlm.com/move-sources \
-  -H "Authorization: Bearer grlm_your_api_token_here" \
+  -H "Authorization: Bearer grlm-your_api_token_here" \
   -H "Content-Type: application/json" \
   -d '{"file_ids": ["file_abc123"], "folder": ""}'
 ```
@@ -478,7 +478,7 @@ def move_sources(api_token, file_ids, folder):
     response.raise_for_status()
     return response.json()
 
-result = move_sources("grlm_your_api_token_here", ["file_abc123", "file_def456"], "Contracts/2026")
+result = move_sources("grlm-your_api_token_here", ["file_abc123", "file_def456"], "Contracts/2026")
 print(f"Moved {result['moved']} into '{result['folder']}'; not found: {result['not_found']}")
 ```
 
@@ -555,7 +555,7 @@ Rename, remove and delete can answer `503`, time out, or lose their response aft
 import requests
 
 API = "https://sources.graphorlm.com"
-HEADERS = {"Authorization": "Bearer grlm_your_api_token_here"}
+HEADERS = {"Authorization": "Bearer grlm-your_api_token_here"}
 
 def rename_folder_once(folder, new_folder):
     """Rename a folder; after a failure, check the folders before trying again."""

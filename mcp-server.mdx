@@ -43,7 +43,7 @@ The ingestion tools (`ingest_file`, `ingest_url`, `ingest_github`, `ingest_youtu
 You can run the MCP Server directly via `npx` without installing anything:
 
 ```bash
-export GRAPHOR_API_KEY="grlm_your_api_key_here"
+export GRAPHOR_API_KEY="grlm-your_api_key_here"
 npx -y graphor-mcp@latest
 ```
 
@@ -64,7 +64,7 @@ Or manually add it to your Cursor `mcp.json` (found in **Cursor Settings > Tools
       "command": "npx",
       "args": ["-y", "graphor-mcp@latest"],
       "env": {
-        "GRAPHOR_API_KEY": "grlm_your_api_key_here"
+        "GRAPHOR_API_KEY": "grlm-your_api_key_here"
       }
     }
   }
@@ -86,7 +86,7 @@ Or manually add it to your VS Code `mcp.json` (found via **Command Palette > MCP
       "command": "npx",
       "args": ["-y", "graphor-mcp@latest"],
       "env": {
-        "GRAPHOR_API_KEY": "grlm_your_api_key_here"
+        "GRAPHOR_API_KEY": "grlm-your_api_key_here"
       }
     }
   }
@@ -98,7 +98,7 @@ Or manually add it to your VS Code `mcp.json` (found via **Command Palette > MCP
 Install the MCP server for Claude Code by running the following command in your terminal:
 
 ```bash
-claude mcp add graphor_mcp_api --env GRAPHOR_API_KEY="grlm_your_api_key_here" -- npx -y graphor-mcp
+claude mcp add graphor_mcp_api --env GRAPHOR_API_KEY="grlm-your_api_key_here" -- npx -y graphor-mcp
 ```
 
 You can also manually configure it in your `.claude.json` file (found in your home directory).
@@ -114,7 +114,7 @@ For any MCP-compatible client, use the following configuration:
       "command": "npx",
       "args": ["-y", "graphor-mcp@latest"],
       "env": {
-        "GRAPHOR_API_KEY": "grlm_your_api_key_here"
+        "GRAPHOR_API_KEY": "grlm-your_api_key_here"
       }
     }
   }
@@ -400,7 +400,7 @@ With the MCP server, your agent can perform any operation available in the Graph
 You can run the MCP server as a remote HTTP server using Streamable HTTP transport:
 
 ```bash
-export GRAPHOR_API_KEY="grlm_your_api_key_here"
+export GRAPHOR_API_KEY="grlm-your_api_key_here"
 npx -y graphor-mcp@latest --transport=http --port=3000
 ```
 
@@ -428,7 +428,7 @@ For clients connecting to a remote server (e.g., hosted at `http://localhost:300
     "graphor_api": {
       "url": "http://localhost:3000",
       "headers": {
-        "Authorization": "Bearer grlm_your_api_key_here"
+        "Authorization": "Bearer grlm-your_api_key_here"
       }
     }
   }
@@ -443,7 +443,7 @@ For clients connecting to a remote server (e.g., hosted at `http://localhost:300
     
     **Solutions**:
     - Verify your `GRAPHOR_API_KEY` is set correctly in the MCP configuration
-    - Ensure the key starts with `grlm_`
+    - Ensure the key starts with `grlm-`
     - Generate a new key in the [Graphor dashboard](https://app.graphorlm.com)
   </Accordion>
   

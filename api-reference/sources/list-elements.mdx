@@ -156,7 +156,7 @@ const getElements = async (apiToken, fileId, options = {}) => {
 };
 
 // Usage: first page of titles
-getElements("grlm_your_api_token_here", "file_abc123", { page: 1, pageSize: 10, type: "Title" })
+getElements("grlm-your_api_token_here", "file_abc123", { page: 1, pageSize: 10, type: "Title" })
   .then((data) => data.items.forEach((el) => console.log(`${el.element_type}: ${el.text}`)))
   .catch(console.error);
 ```
@@ -190,7 +190,7 @@ def get_elements(api_token, file_id, page=None, page_size=None, suppress_img_bas
 
 # Usage: tables from pages 2–4
 data = get_elements(
-    "grlm_your_api_token_here",
+    "grlm-your_api_token_here",
     "file_abc123",
     page=1,
     page_size=50,
@@ -206,19 +206,19 @@ for el in data["items"]:
 ```bash
 # First page, 10 elements
 curl -X GET "https://sources.graphorlm.com/get-elements?file_id=file_abc123&page=1&page_size=10" \
-  -H "Authorization: Bearer grlm_your_api_token_here"
+  -H "Authorization: Bearer grlm-your_api_token_here"
 ```
 
 ```bash
 # Only NarrativeText, exclude images from payload
 curl -X GET "https://sources.graphorlm.com/get-elements?file_id=file_abc123&type=NarrativeText&suppress_img_base64=true" \
-  -H "Authorization: Bearer grlm_your_api_token_here"
+  -H "Authorization: Bearer grlm-your_api_token_here"
 ```
 
 ```bash
 # Filter by page numbers and exclude some types
 curl -X GET "https://sources.graphorlm.com/get-elements?file_id=file_abc123&page_numbers=1&page_numbers=2&elementsToRemove=PageNumber&elementsToRemove=Footer" \
-  -H "Authorization: Bearer grlm_your_api_token_here"
+  -H "Authorization: Bearer grlm-your_api_token_here"
 ```
 
 ## Error responses
