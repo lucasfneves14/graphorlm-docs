@@ -43,6 +43,7 @@ The `ask` method allows you to ask questions about your ingested documents and r
         file_ids: list[str] | None = None,
         file_names: list[str] | None = None,          # Deprecated
         folders: list[str] | None = None,             # Scope to these folders
+        brain_id: str | None = None,                  # Answer with a Brain
         output_schema: dict | None = None,
         thinking_level: str | None = None,
         include_citation_images: bool | None = None,
@@ -60,6 +61,7 @@ The `ask` method allows you to ask questions about your ingested documents and r
       file_ids?: string[] | null,
       file_names?: string[] | null,                              // Deprecated
       folders?: string[] | null,                                 // Scope to these folders
+      brain_id?: string | null,                                  // Answer with a Brain
       output_schema?: Record<string, unknown> | null,
       thinking_level?: 'fast' | 'balanced' | 'accurate' | null,
       include_citation_images?: boolean | null,
@@ -81,6 +83,7 @@ The `ask` method allows you to ask questions about your ingested documents and r
     | `file_ids` | `list[str]` | Restrict search to specific documents by file ID (preferred) | No |
     | `file_names` | `list[str]` | Restrict search to specific documents by file name (deprecated, use `file_ids`) | No |
     | `folders` | `list[str]` | Restrict search to every source at or below each [folder](/sdk/sources/folders), together with `file_ids`. An empty list is no folder scope. See [Scope by folder](#scope-by-folder). | No |
+    | `brain_id` | `str` | Answer with this [Brain](/sdk/brains), a map of the whole project. Not together with `file_ids`, `file_names`, `folders` or `output_schema`. | No |
     | `output_schema` | `dict` | JSON Schema to request structured output (see below) | No |
     | `thinking_level` | `str` | Controls model and thinking configuration: `"fast"`, `"balanced"`, `"accurate"` (default) | No |
     | `include_citation_images` | `bool` | When `True`, populates `image_base64` (base64 PNG of the cited page) inside each `citations` entry. Default `False`. See [When to use `include_citation_images`](#when-to-use-include-citation-images). | No |
@@ -96,6 +99,7 @@ The `ask` method allows you to ask questions about your ingested documents and r
     | `file_ids` | `string[]  \| null` | Restrict search to specific documents by file ID (preferred) | No |
     | `file_names` | `string[] \| null` | Restrict search to specific documents by file name (deprecated, use `file_ids`) | No |
     | `folders` | `string[] \| null` | Restrict search to every source at or below each [folder](/sdk/sources/folders), together with `file_ids`. An empty list is no folder scope. See [Scope by folder](#scope-by-folder). | No |
+    | `brain_id` | `string \| null` | Answer with this [Brain](/sdk/brains), a map of the whole project. Not together with `file_ids`, `file_names`, `folders` or `output_schema`. | No |
     | `output_schema` | `Record<string, unknown> \| null` | JSON Schema to request structured output (see below) | No |
     | `thinking_level` | `'fast' \| 'balanced' \| 'accurate' \| null` | Controls model and thinking configuration (default: `"accurate"`) | No |
     | `include_citation_images` | `boolean \| null` | When `true`, populates `image_base64` inside each `citations` entry. Default `false`. See [When to use `include_citation_images`](#when-to-use-include-citation-images). | No |
@@ -122,6 +126,7 @@ The method returns a `SourceAskResponse` object:
 | `answer` | `str` | The answer to your question, with inline `[N]` markers pointing to entries in `citations`. When `output_schema` is provided, this will be a short status message. |
 | `conversation_id` | `str \| None` | Conversation identifier for follow-up questions |
 | `folders` | `list[str] \| None` | The folders the scope was resolved from; `None` when the call named no folder |
+| `brain_id`, `brain_version_id` | `str \| None` | The [Brain](/sdk/brains) the answer used and its version; `None` when the call named none |
 | `structured_output` | `dict \| None` | Structured output validated against the requested `output_schema`. Present only when `output_schema` is provided. |
 | `raw_json` | `str \| None` | Raw JSON-text produced by the model before validation. Present only when `output_schema` is provided. |
 | `citations` | `list[Citation] \| None` | Structured references resolving each `[N]` marker in `answer`. May be empty/`None` when the agent did not ground its answer (e.g. small-talk follow-ups). See [Citations](#citations). |

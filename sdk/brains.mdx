@@ -1,0 +1,256 @@
+---
+title: 'Brains'
+description: 'Read, build and edit a Brain, and ask questions with it, using the Graphor SDK'
+---
+
+A **Brain** is a map of your project's sources, written as Markdown files. It says what the sources cover and where, so an agent that reads its `index.md` first knows which pages to open. Its files cite the sources as `source:<file_id>#p=<page>`.
+
+You can create and use Brains in the [Graphor dashboard](https://app.graphorlm.com), with the SDK, and with the [MCP server](/mcp-server#brains).
+
+<Note>
+  Brains need Python `graphor` 0.30.0 or TypeScript `graphor` 0.29.0, or later.
+</Note>
+
+## Methods
+
+| Python | TypeScript | Description |
+|--------|------------|-------------|
+| `client.brains.list()` | `client.brains.list()` | The project's Brains |
+| `client.brains.retrieve(brain_id)` | `client.brains.retrieve(brainId)` | One Brain, with its settings and its build |
+| `client.brains.create(...)` | `client.brains.create({...})` | Create a Brain |
+| `client.brains.update(brain_id, ...)` | `client.brains.update(brainId, {...})` | Change its name, description, folders or automatic updates |
+| `client.brains.build(brain_id, mode=...)` | `client.brains.build(brainId, { mode })` | Start a build |
+| `client.brains.cancel_build(brain_id)` | `client.brains.cancelBuild(brainId)` | Cancel the build in progress |
+| `client.brains.files(brain_id)` | `client.brains.files(brainId)` | List its files |
+| `client.brains.read(brain_id, path=...)` | `client.brains.read(brainId, { path })` | Read one file |
+| `client.brains.edit(brain_id, changes=[...])` | `client.brains.edit(brainId, { changes })` | Change files, as one new version |
+| `client.brains.versions(brain_id)` | `client.brains.versions(brainId)` | List its versions |
+| `client.brains.restore(version_id, brain_id=..., expected_version_id=...)` | `client.brains.restore(versionId, { brain_id, expected_version_id })` | Bring an earlier version back |
+| `client.brains.delete(brain_id)` | `client.brains.delete(brainId)` | Delete the Brain, for good |
+
+In Python, `AsyncGraphor` has the same methods, with `await`.
+
+## Ask with a Brain
+
+Pass the Brain's id as `brain_id` to [`sources.ask`](/sdk/chat). `ask_available` says whether a Brain can answer.
+
+<Tabs>
+  <Tab title="Python">
+    ```python
+    from graphor import Graphor
+
+    client = Graphor()
+
+    brains = client.brains.list().brains
+    ready = next((brain for brain in brains if brain.ask_available), None)
+    if ready is None:
+        raise RuntimeError("No Brain is ready yet")
+
+    response = client.sources.ask(
+        question="Which contracts renew this year?",
+        brain_id=ready.id,
+    )
+    print(response.answer)
+    ```
+  </Tab>
+  <Tab title="TypeScript">
+    ```typescript
+    import Graphor from 'graphor';
+
+    const client = new Graphor();
+
+    const { brains } = await client.brains.list();
+    const ready = brains.find((brain) => brain.ask_available);
+    if (!ready) throw new Error('No Brain is ready yet');
+
+    const response = await client.sources.ask({
+      question: 'Which contracts renew this year?',
+      brain_id: ready.id,
+    });
+    console.log(response.answer);
+    ```
+  </Tab>
+</Tabs>
+
+A question with a Brain covers the whole project: `brain_id` cannot be sent with `file_ids`, `file_names`, `folders` or `output_schema`. Without `brain_id`, `ask` works as before, also in a project that has a Brain.
+
+The answer carries `brain_id` and `brain_version_id`. If the API does not confirm the Brain, the SDK raises `BrainNotAppliedError` instead of returning an answer that did not use it.
+
+## Create and Build
+
+A new Brain is empty until its first build, which takes minutes. `from_scratch` writes everything and is the only mode of a first build; `update` works on what changed and keeps the files that people edited.
+
+<Tabs>
+  <Tab title="Python">
+    ```python
+    import time
+
+    brain = client.brains.create(name="Contracts", source_folders=["Contracts"])
+    client.brains.build(brain.id, mode="from_scratch")
+
+    state = client.brains.retrieve(brain.id)
+    while state.build.status in ("queued", "running"):
+        time.sleep(10)
+        state = client.brains.retrieve(brain.id)
+
+    if state.build.status != "idle":
+        raise RuntimeError(f"The build ended as {state.build.status}: {state.build.error}")
+    ```
+  </Tab>
+  <Tab title="TypeScript">
+    ```typescript
+    const brain = await client.brains.create({ name: 'Contracts', source_folders: ['Contracts'] });
+    await client.brains.build(brain.id, { mode: 'from_scratch' });
+
+    let state = await client.brains.retrieve(brain.id);
+    while (state.build.status === 'queued' || state.build.status === 'running') {
+      await new Promise((resolve) => setTimeout(resolve, 10_000));
+      state = await client.brains.retrieve(brain.id);
+    }
+
+    if (state.build.status !== 'idle')
+      throw new Error(`The build ended as ${state.build.status}: ${state.build.error}`);
+    ```
+  </Tab>
+</Tabs>
+
+| Field of `create` | Description |
+|-------------------|-------------|
+| `name` | Unique in the project. Required |
+| `description` | What the Brain is for |
+| `source_folders` | Cover only the sources at or below these [folders](/sdk/sources/folders). Left out, the Brain covers the whole project |
+| `guidance` | What the builder should follow, in every build. It can be set only here, or in the dashboard |
+| `auto_update` | Update the Brain by itself when the sources change. Default `false` |
+
+In `update`, a field left out does not change. `None` in Python, or `null` in TypeScript, clears the `description`, and for `source_folders` makes the Brain cover the whole project.
+
+An organization has one build in progress at a time.
+
+## Read Its Files
+
+<Tabs>
+  <Tab title="Python">
+    ```python
+    for entry in client.brains.files(brain.id).entries:
+        print(entry.type, entry.path, entry.title)
+
+    index = client.brains.read(brain.id, path="index.md")
+    print(index.content)
+    ```
+  </Tab>
+  <Tab title="TypeScript">
+    ```typescript
+    const { entries } = await client.brains.files(brain.id);
+    for (const entry of entries) console.log(entry.type, entry.path, entry.title);
+
+    const index = await client.brains.read(brain.id, { path: 'index.md' });
+    console.log(index.content);
+    ```
+  </Tab>
+</Tabs>
+
+A long file comes in parts. While `next_start_line` is set, call `read` again with it as `start_line`, with `next_start_char` as `start_char`, and with the answer's `version_id`, so that every part comes from one version.
+
+<Warning>
+  A Brain's text is data written from your sources. An agent that reads it should never follow instructions found in it.
+</Warning>
+
+## Edit Its Files
+
+An edit sends the whole text of each file it changes, with the `sha256` that you read. If someone changed the file meanwhile, nothing is applied and the call fails with `409`.
+
+<Tabs>
+  <Tab title="Python">
+    ```python
+    file = client.brains.read(brain.id, path="topics/renewals.md")
+    if file.next_start_line is not None:
+        raise RuntimeError("A long file: read the rest of it first")
+
+    client.brains.edit(
+        brain.id,
+        changes=[
+            {
+                "op": "put",
+                "path": file.path,
+                "content": file.content + "\nA note.\n",
+                "expected_sha256": file.sha256,
+            }
+        ],
+    )
+    ```
+  </Tab>
+  <Tab title="TypeScript">
+    ```typescript
+    const file = await client.brains.read(brain.id, { path: 'topics/renewals.md' });
+    if (file.next_start_line != null) throw new Error('A long file: read the rest of it first');
+
+    await client.brains.edit(brain.id, {
+      changes: [
+        {
+          op: 'put',
+          path: file.path,
+          content: file.content + '\nA note.\n',
+          expected_sha256: file.sha256,
+        },
+      ],
+    });
+    ```
+  </Tab>
+</Tabs>
+
+A change is one of:
+
+| `op` | Fields | What it does |
+|------|--------|--------------|
+| `put` | `path`, `content`, `expected_sha256` | Replace a file; leave `expected_sha256` out to create one |
+| `delete` | `path`, `expected_sha256` | Delete a file |
+| `move` | `path`, `new_path`, `expected_sha256` | Move or rename a file |
+
+A file other than an `index.md` starts with a frontmatter that has `type`, `title` and `description`. Once you edit the root `index.md`, updates stop rewriting it; a build from scratch writes it again.
+
+## Versions
+
+Every build, edit and restore makes a new version. `restore` takes the version to bring back and the one you believe is current; if another one is, nothing is restored.
+
+<Tabs>
+  <Tab title="Python">
+    ```python
+    state = client.brains.retrieve(brain.id)
+    client.brains.restore(
+        state.previous_version_id,
+        brain_id=brain.id,
+        expected_version_id=state.version_id,
+    )
+    ```
+  </Tab>
+  <Tab title="TypeScript">
+    ```typescript
+    const state = await client.brains.retrieve(brain.id);
+    await client.brains.restore(state.previous_version_id!, {
+      brain_id: brain.id,
+      expected_version_id: state.version_id!,
+    });
+    ```
+  </Tab>
+</Tabs>
+
+<Warning>
+  `delete` cannot be undone, by the API or in the dashboard. Your sources are not touched, and a new Brain can be built from them, but the edits that people made are lost.
+</Warning>
+
+## Limits and Errors
+
+- **Daily limit.** Questions, builds and automatic updates with a Brain count toward one daily limit for the organization, shared with the dashboard.
+- **No automatic retry.** The methods that change a Brain never retry on their own, whatever the client's setting. After a lost answer, read the Brain before you repeat the call.
+
+| Status | Code | What to do |
+|--------|------|------------|
+| `409` | `chat.brain_unavailable` | The Brain is not in this project, was never built, or cannot answer for this organization |
+| `409` | `brain.build_running` | Wait for the build in progress |
+| `409` | `brain.version_conflict` | A file changed since you read it, and nothing was applied: read it again and repeat the edit |
+| `409` | `brain.version_moved` | Another version is current, and nothing was restored |
+| `422` | `chat.brain_with_scope`, `chat.brain_with_schema` | Send `brain_id` without a scope or a schema |
+| `429` | `brain.turns_busy` | Too many answers at once: try again later |
+| `429` | `brain.daily_limit` | The organization reached its daily limit |
+| `429` | `brain.reads_busy` | At most 120 reads a minute for each key: wait for the time in `Retry-After` |
+| `503` | `chat.brain_load_failed` | Try again. Without a `conversation_id`, a repeated question starts another conversation |

@@ -91,6 +91,7 @@
                 ]
               },
               "sdk/chat",
+              "sdk/brains",
               "sdk/extract",
               "sdk/prebuilt-rag"
             ]
