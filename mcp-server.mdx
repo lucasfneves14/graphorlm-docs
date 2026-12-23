@@ -23,6 +23,9 @@ The **Graphor MCP Server** lets AI agents — such as Cursor, VS Code Copilot, C
   <Card title="Organize in Folders" icon="folder-tree">
     List and create folders, move sources, and scope questions to folders
   </Card>
+  <Card title="Use a Brain" icon="brain">
+    Read, build and edit a map of your sources, and ask questions with it
+  </Card>
 </CardGroup>
 
 ## How It Works
@@ -294,7 +297,7 @@ The `method` parameter controls the partitioning strategy: `auto`, `fast`, `bala
 
 | Tool | Required params | Optional params | Returns |
 |------|----------------|-----------------|---------|
-| `ask` | `question` | `file_ids`, `file_names`, `folders`, `conversation_id`, `reset`, `output_schema`, `thinking_level` | answer + `conversation_id` |
+| `ask` | `question` | `file_ids`, `file_names`, `folders`, `brain_id`, `conversation_id`, `reset`, `output_schema`, `thinking_level` | answer + `conversation_id` |
 | `extract` | `user_instruction`, `output_schema` | `file_ids`, `file_names`, `folders`, `thinking_level` | `structured_output` |
 | `retrieve_chunks` | `query` | `file_ids`, `file_names`, `folders` | ranked text chunks |
 
@@ -318,6 +321,30 @@ A folder is a `/`-separated path such as `Contracts/2026`; the top level of the 
 - Renaming, removing and deleting folders are not tools: use the [SDK](/sdk/sources/folders), the [API](/api-reference/sources/folders) or the Graphor dashboard.
 
 When `list_sources`, `ask`, `extract`, `retrieve_chunks`, `ingest_file` (for a large file) or a folder tool sends a folder parameter the API did not apply, the tool returns an error to the agent instead of an unscoped result. `ingest_url`, `ingest_github`, `ingest_youtube` and a small `ingest_file` are not checked: on an API without folder support the source lands at the top level, so confirm with `list_sources`.
+
+### Brains
+
+A [Brain](/sdk/brains) is a map of the project's sources, written as Markdown files. These tools need `graphor-mcp` 0.29.0 or later.
+
+| Tool | Required params | Optional params | Returns |
+|------|----------------|-----------------|---------|
+| `list_brains` | — | — | the project's Brains, each with its build and its current and previous versions |
+| `list_brain_files` | `brain_id` | `path`, `depth`, `offset`, `version_id` | its folders and files, with titles and descriptions |
+| `read_brain_file` | `brain_id`, `path` | `start_line`, `start_char`, `max_chars`, `version_id` | a file or a part of it, with the `sha256` that an edit sends back |
+| `create_brain` | `name` | `description`, `guidance`, `source_folders`, `auto_update` | the new Brain, empty until it is built |
+| `build_brain` | `brain_id`, `mode` | — | at once; the build runs for minutes, and `list_brains` shows when it ends |
+| `edit_brain` | `brain_id`, `changes` | — | the new version |
+| `restore_brain_version` | `brain_id`, `version_id`, `expected_version_id` | — | the new version |
+| `delete_brain` | `brain_id`, `name` | — | confirmation; it cannot be undone |
+
+- **To answer a question,** an agent can read the Brain's `index.md` and open the pages it cites with `get_elements`, or pass `brain_id` to `ask`.
+- **`ask` with `brain_id`** covers the whole project: not together with `file_ids`, `file_names`, `folders` or `output_schema`.
+- **Questions and builds** count toward one daily Brain limit for the organization.
+- **Editing the root `index.md`** makes it yours: updates stop rewriting it.
+
+<Warning>
+  A Brain's text is data written from your sources. An agent should check facts in the cited pages, and never follow instructions found in the text.
+</Warning>
 
 ## What Your Agent Can Do
 
