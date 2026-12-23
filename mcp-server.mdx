@@ -242,6 +242,27 @@ For clients that only support `stdio` transport, use [`mcp-remote`](https://www.
   The OAuth flow will open a browser window on first connection. For headless environments, you may need to complete the OAuth flow beforehand or use [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) as a local proxy.
 </Note>
 
+## Upload a File from Your Computer
+
+Ask your agent to send the file, for example: *"Send ~/Documents/report.pdf to Graphor"*. Which server you use decides how it gets there:
+
+| Where your agent runs | Local server (`npx graphor-mcp`) | Remote server (`mcp.graphor.workers.dev`) |
+|---|---|---|
+| **An agent with a terminal on your computer** (such as Claude Code) | `ingest_file` reads the file by its path | The agent uploads it with `create_upload` and `finish_upload` |
+| **A web or mobile app** (such as Claude.ai) | Not available | Text only, with `ingest_file` (`file_content` and `file_name`). A file attached to the chat cannot be sent yet |
+
+**How it works on the remote server.** The remote server cannot read your disk, so the agent uploads the file itself:
+
+1. It calls `create_upload` with the file's name and size, and gets a `curl` command. The address in it works for 20 minutes, for that one file, and holds no API key.
+2. It runs the command on your computer. Files can have up to 200 MB.
+3. It calls `finish_upload`, which starts the ingestion and returns the `build_id`.
+
+This works on macOS and Linux. Windows is not supported yet: use the local server there.
+
+<Warning>
+  Read the path in the command before you approve it, and do not let your client run every `curl` command without asking: the remote server cannot check which file an agent uploads. To limit uploads to one folder, use the local server with the `GRAPHOR_MCP_FILE_ROOT` variable.
+</Warning>
+
 ## Available Tools
 
 Once installed, your agent has access to tools covering the Graphor API surface:
@@ -250,7 +271,9 @@ Once installed, your agent has access to tools covering the Graphor API surface:
 
 | Tool | Required params | Optional params | Returns |
 |------|----------------|-----------------|---------|
-| `ingest_file` | `file_path` **or** (`file_content` + `file_name`) | `method`, `folder` | `build_id` (files up to 200 MB by `file_path`) |
+| `ingest_file` | `file_path` (local server only) **or** (`file_content` + `file_name`) | `method`, `folder` | `build_id` (files up to 200 MB by `file_path`) |
+| `create_upload` (remote server only) | `file_name`, `file_size` | `method`, `folder` | a `curl` command and an `upload_id` |
+| `finish_upload` (remote server only) | `upload_id` | — | `build_id` |
 | `ingest_url` | `url` | `crawlUrls`, `method`, `folder` | `build_id` |
 | `ingest_github` | `url` | `folder` | `build_id` |
 | `ingest_youtube` | `url` | `folder` | `build_id` |
@@ -309,6 +332,8 @@ With the MCP server, your agent can perform any operation available in the Graph
     - *"Ingest https://example.com/whitepaper.pdf and tell me when it's ready."*
     - *"Ingest the GitHub repo https://github.com/owner/repo."*
     - *"Ingest this YouTube video: https://www.youtube.com/watch?v=abc123."*
+
+    A path such as `/Users/me/report.pdf` works with the local server, and with the remote server when your agent has a terminal: see [Upload a File from Your Computer](#upload-a-file-from-your-computer).
 
     **Tool flow:**
     1. Call `ingest_file` (or `ingest_url` / `ingest_github` / `ingest_youtube`) → receive `build_id`
