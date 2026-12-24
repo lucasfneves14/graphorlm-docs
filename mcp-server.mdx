@@ -39,7 +39,7 @@ The ingestion tools (`ingest_file`, `ingest_url`, `ingest_github`, `ingest_youtu
 ### Prerequisites
 
 - **Node.js 20+** (LTS recommended)
-- **A Graphor API key** — [Create one in the dashboard](https://app.graphorlm.com) or see the [API Tokens guide](/guides/api-tokens)
+- **A Graphor API key** (for the local server) — [Create one in the dashboard](https://app.graphorlm.com) or see the [API Tokens guide](/guides/api-tokens)
 
 ### Quick Start with npx
 
@@ -130,7 +130,7 @@ For any MCP-compatible client, use the following configuration:
 
 ## Remote MCP Server
 
-For web-based AI clients (e.g. Claude.ai) or agentic frameworks (e.g. LangChain, CrewAI) that cannot run local `npx` processes, use the hosted remote MCP server. A browser window opens for you to approve the connection. It asks for a Graphor API key, once; your AI application never sees it.
+For web-based AI clients (e.g. Claude.ai) or agentic frameworks (e.g. LangChain, CrewAI) that cannot run local `npx` processes, use the hosted remote MCP server. A browser window opens the first time: you sign in to Graphor and choose the projects to share, and whether the application may change them. Your AI application never sees your password or an API key. You can see and end each connection in your Graphor account, under **Connected apps**. The same page also takes an API key, if you prefer.
 
 **Server URL:**
 
@@ -148,7 +148,7 @@ https://mcp.graphor.workers.dev/mcp
 https://mcp.graphor.workers.dev/mcp
 ```
 
-4. A page asks you to approve the connection and for your Graphor API key
+4. A page asks you to approve the connection. Continue with Graphor, sign in, and choose what to share
 5. Once authenticated, Graphor tools will be available in your conversations
 
 ### Claude Desktop (Remote)
