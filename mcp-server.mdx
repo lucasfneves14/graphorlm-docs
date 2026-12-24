@@ -130,12 +130,12 @@ For any MCP-compatible client, use the following configuration:
 
 ## Remote MCP Server
 
-For web-based AI clients (e.g. Claude.ai) or agentic frameworks (e.g. LangChain, CrewAI) that cannot run local `npx` processes, use the hosted remote MCP server. Authentication is handled via **OAuth** — a browser window will open for you to log in.
+For web-based AI clients (e.g. Claude.ai) or agentic frameworks (e.g. LangChain, CrewAI) that cannot run local `npx` processes, use the hosted remote MCP server. A browser window opens for you to approve the connection. It asks for a Graphor API key, once; your AI application never sees it.
 
 **Server URL:**
 
 ```
-https://mcp.graphor.workers.dev/sse
+https://mcp.graphor.workers.dev/mcp
 ```
 
 ### Claude.ai
@@ -145,10 +145,10 @@ https://mcp.graphor.workers.dev/sse
 3. Set the **Remote MCP server URL** to:
 
 ```
-https://mcp.graphor.workers.dev/sse
+https://mcp.graphor.workers.dev/mcp
 ```
 
-4. You will be redirected to log in through the OAuth flow
+4. A page asks you to approve the connection and for your Graphor API key
 5. Once authenticated, Graphor tools will be available in your conversations
 
 ### Claude Desktop (Remote)
@@ -160,13 +160,13 @@ Add the following to your Claude Desktop configuration file (**Settings > Develo
   "mcpServers": {
     "graphor_api": {
       "command": "npx",
-      "args": ["mcp-remote", "https://mcp.graphor.workers.dev/sse"]
+      "args": ["mcp-remote", "https://mcp.graphor.workers.dev/mcp"]
     }
   }
 }
 ```
 
-When you open Claude Desktop, a browser window will open for you to log in. After authenticating, the Graphor tools will appear in the bottom right of your conversation.
+When you open Claude Desktop, a browser window will open for you to approve the connection. After that, the Graphor tools will appear in the bottom right of your conversation.
 
 ### Cursor (Remote)
 
@@ -177,7 +177,7 @@ Add the following to your Cursor MCP configuration (**Cursor Settings > Tools & 
   "mcpServers": {
     "graphor_api": {
       "command": "npx",
-      "args": ["mcp-remote", "https://mcp.graphor.workers.dev/sse"]
+      "args": ["mcp-remote", "https://mcp.graphor.workers.dev/mcp"]
     }
   }
 }
@@ -185,7 +185,7 @@ Add the following to your Cursor MCP configuration (**Cursor Settings > Tools & 
 
 ### Agentic Workflows (LangChain, CrewAI, etc.)
 
-For agentic frameworks that support MCP, connect to the remote server via SSE transport:
+For agentic frameworks that support MCP, connect to the remote server over Streamable HTTP:
 
 **LangChain (Python):**
 
@@ -195,8 +195,8 @@ from langchain_mcp_adapters.client import MultiServerMCPClient
 async with MultiServerMCPClient(
     {
         "graphor": {
-            "url": "https://mcp.graphor.workers.dev/sse",
-            "transport": "sse",
+            "url": "https://mcp.graphor.workers.dev/mcp",
+            "transport": "streamable_http",
         }
     }
 ) as client:
@@ -211,8 +211,8 @@ import { MultiServerMCPClient } from "@langchain/mcp-adapters";
 
 const client = new MultiServerMCPClient({
   graphor: {
-    url: "https://mcp.graphor.workers.dev/sse",
-    transport: "sse",
+    url: "https://mcp.graphor.workers.dev/mcp",
+    transport: "http",
   }
 });
 
@@ -222,10 +222,10 @@ const tools = await client.getTools();
 
 ### Any MCP-compatible Client (Remote)
 
-For any client that supports remote MCP servers via SSE, use the URL:
+For any client that supports remote MCP servers, use the URL:
 
 ```
-https://mcp.graphor.workers.dev/sse
+https://mcp.graphor.workers.dev/mcp
 ```
 
 For clients that only support `stdio` transport, use [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) as a bridge:
@@ -235,7 +235,7 @@ For clients that only support `stdio` transport, use [`mcp-remote`](https://www.
   "mcpServers": {
     "graphor_api": {
       "command": "npx",
-      "args": ["mcp-remote", "https://mcp.graphor.workers.dev/sse"]
+      "args": ["mcp-remote", "https://mcp.graphor.workers.dev/mcp"]
     }
   }
 }
