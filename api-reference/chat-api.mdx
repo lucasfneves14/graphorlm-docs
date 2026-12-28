@@ -302,11 +302,11 @@ A good rule of thumb: enable `include_citation_images=true` only when you contro
 |-------------|-------------|
 | 400 | Bad Request - Invalid parameters; `chat.folder_scope_empty` when a folder in `folders` holds no source |
 | 401 | Unauthorized - Invalid or revoked API token |
-| 402 | `billing.insufficient_credits`: not enough credits to record the answer; add credits before sending the request again; not retryable |
+| 402 | `billing.insufficient_credits`: not enough credits. Add credits. When the error has a `conversation_id`, the answer was already written and is saved in that conversation of the project; asking again is charged as a new answer. Not retryable |
 | 403 | Forbidden - `Not authenticated`: no `Authorization: Bearer` header was sent |
 | 404 | Not Found - Specified file not found |
 | 409 | `billing.customer_key_unreadable`: the organization uses its own Anthropic key and that key could not be read; contact support to enter it again; not retryable (`x-should-retry: false`) |
-| 422 | Unprocessable Entity - Invalid `output_schema` or structured output validation failed; `request.invalid` for an invalid folder, the top level as a folder, or `folders` together with `file_names` |
+| 422 | Unprocessable Entity - Invalid `output_schema` or structured output validation failed (when the model did write JSON, the body has that text in `raw_json`, and `conversation_id` says where it is saved; another run is charged again); `request.invalid` for an invalid folder, the top level as a folder, or `folders` together with `file_names` |
 | 500 | Internal Server Error |
 | 503 | `service.unavailable`: the folder scope or the organization's Anthropic key setting could not be read; retry after `Retry-After` |
 

@@ -316,7 +316,7 @@ When using `object` and `array` types in your schema:
 |-------------|-------------|
 | 400 | Bad Request - Invalid parameters or schema; `chat.folder_scope_empty` when a folder in `folders` holds no source |
 | 401 | Unauthorized - Invalid or revoked API token |
-| 402 | `billing.insufficient_credits`: not enough credits to record the extraction; add credits before sending the request again; not retryable |
+| 402 | `billing.insufficient_credits`: not enough credits. Add credits. When the error has a `conversation_id`, the extraction was already made and is saved in that conversation of the project; extracting again is charged as a new extraction. Not retryable |
 | 403 | Forbidden - `Not authenticated`: no `Authorization: Bearer` header was sent |
 | 404 | Not Found - File not found or no parsing history |
 | 409 | `billing.customer_key_unreadable`: the organization uses its own Anthropic key and that key could not be read; contact support to enter it again; not retryable (`x-should-retry: false`) |
@@ -343,6 +343,8 @@ A long extraction streams whitespace first to keep the connection open. A failur
 Check for `status_code` before reading the result: when present, treat the body as an error with that status. `detail` can be a string or an object, and `code` depends on what failed, so key your handling on `status_code` and `retryable`: retry only when `retryable` is `true` (after `retry_after` seconds when set). `reference` is present when there is one to quote to support. The SDKs raise the matching error for you.
 
 A structured output that still fails validation after correction is a non-retryable error with `code: "extraction.internal"` and an object `detail` (`{"message": "Structured output validation failed", "error": ...}`): a `422` answer, or, once the response has started, a `200` body with `status_code: 422` and `retryable: false`.
+
+When the model did write JSON, the error body also has `raw_json` (that text, which can be incomplete or have words around it) and `conversation_id` (the conversation of the project where it is saved). Use it if you can: another run is charged again.
 
 ## Schema Examples
 

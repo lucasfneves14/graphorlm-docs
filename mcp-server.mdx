@@ -447,46 +447,6 @@ With the MCP server, your agent can perform any operation available in the Graph
   </Accordion>
 </AccordionGroup>
 
-## Running Remotely
-
-You can run the MCP server as a remote HTTP server using Streamable HTTP transport:
-
-```bash
-export GRAPHOR_API_KEY="grlm-your_api_key_here"
-npx -y graphor-mcp@latest --transport=http --port=3000
-```
-
-| Flag | Description |
-|------|-------------|
-| `--transport=http` | Enables remote HTTP mode (Streamable HTTP transport) |
-| `--port=<number>` | Port to listen on (e.g., `3000`) |
-| `--socket=<path>` | Run on a Unix socket instead of a TCP port |
-
-### Authentication for Remote Mode
-
-Authorization can be provided via the `Authorization` header using the Bearer scheme, or via the `x-graphor-api-key` header:
-
-| Header | Equivalent Client Option | Security Scheme |
-|--------|--------------------------|-----------------|
-| `x-graphor-api-key` | `apiKey` | HTTPBearer |
-
-### Remote Client Configuration
-
-For clients connecting to a remote server (e.g., hosted at `http://localhost:3000`):
-
-```json
-{
-  "mcpServers": {
-    "graphor_api": {
-      "url": "http://localhost:3000",
-      "headers": {
-        "Authorization": "Bearer grlm-your_api_key_here"
-      }
-    }
-  }
-}
-```
-
 ## Troubleshooting
 
 <AccordionGroup>
@@ -514,7 +474,6 @@ For clients connecting to a remote server (e.g., hosted at `http://localhost:300
     
     **Solutions**:
     - Restart your MCP client
-    - Check if another process is using the same port (remote mode)
     - Try a fresh install: `npx -y graphor-mcp@latest`
   </Accordion>
   
