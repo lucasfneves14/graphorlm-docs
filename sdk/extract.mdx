@@ -1875,7 +1875,7 @@ Use the `raw_json` field to debug extraction issues:
 |------------|-------------|-------------|
 | `BadRequestError` | 400 | Invalid parameters or malformed schema; `chat.folder_scope_empty` when a folder in `folders` holds no source |
 | `AuthenticationError` | 401 | Invalid or revoked API key |
-| `APIStatusError` (Python) / `APIError` (TypeScript) | 402 | `billing.insufficient_credits`: not enough credits to record the extraction; add credits before trying again; not retryable |
+| `APIStatusError` (Python) / `APIError` (TypeScript) | 402 | `billing.insufficient_credits`: not enough credits. Add credits. When the error has a `conversation_id`, the extraction was already made and is saved in that conversation of the project; extracting again is charged as a new extraction. Not retryable |
 | `PermissionDeniedError` | 403 | Access denied to the specified project |
 | `NotFoundError` | 404 | File not found or no parsing history |
 | `ConflictError` | 409 | `billing.customer_key_unreadable`: the organization uses its own Anthropic key and that key could not be read; contact support to enter it again; never retried (`x-should-retry: false`) |
