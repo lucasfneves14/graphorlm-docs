@@ -316,6 +316,7 @@ A folder is a `/`-separated path such as `Contracts/2026`; the top level of the 
 - **`folder` on the ingest tools** stores the new source in that folder (created if needed); `""` or `"/"` is the top level. A web page, GitHub or YouTube link that is already a source refreshes that source: it keeps its `file_id`, and leaving `folder` out keeps its folder. A link to a file replaces the source, which gets a new `file_id` (see [Sending a link again](/api-reference/sources/upload#sending-a-link-again)).
 - **`list_sources`** with a path lists that folder and everything below it; with `recursive: false`, only that folder. With `""` or `"/"` it lists only the sources at the top level.
 - **`folders` on `ask`, `extract` and `retrieve_chunks`** scopes the call to every source at or below each folder, together with `file_ids`. An empty `folders` list is no folder scope. A folder that holds no source refuses the call (`chat.folder_scope_empty`).
+- **`retrieve_chunks` tells an empty result from a failure.** A search that could not run returns an error to the agent. `codes` in the result says when the sources hold no indexed text (`search.nothing_indexed`) or when the search is incomplete (`search.incomplete`).
 - **`move_sources`** moves up to 1,000 sources; `folder: ""` moves them to the top level.
 - **File names stay unique per project**, whatever the folder.
 - Renaming, removing and deleting folders are not tools: use the [SDK](/sdk/sources/folders), the [API](/api-reference/sources/folders) or the Graphor dashboard.

@@ -88,6 +88,7 @@ The method returns a `SourceRetrieveChunksResponse` object with the following pr
 | `query` | `str` | The original search query |
 | `total` | `int` | Total number of chunks retrieved |
 | `chunks` | `list[Chunk] \| None` | List of retrieved document chunks |
+| `codes` | `list[str] \| None` | What a program should know about the result: `search.nothing_indexed` or `search.incomplete`. See [Empty and incomplete results](/api-reference/prebuilt-rag-api#empty-and-incomplete-results) |
 | `folders` | `list[str] \| None` | The folders the scope was resolved from; `None` when the call named no folder |
 
 ### Chunk Object
@@ -1423,20 +1424,32 @@ Create custom Q&A systems with full control over:
 
 ### Error Handling
 
-1. **Handle empty results** — Check if chunks were returned
-2. **Implement retries** — Use the SDK's built-in retry mechanism
+1. **Tell an empty result from an error** — An empty list means that nothing was found; a search that could not run raises `InternalServerError` (status 503)
+2. **Implement retries** — The SDKs do not retry by default; set `max_retries` (Python) or `maxRetries` (TypeScript)
 3. **Set timeouts** — Configure appropriate timeouts for your use case
 
 <Tabs>
   <Tab title="Python">
     ```python
+    import graphor
+    from graphor import Graphor
+
     # Configure retries and timeout
     client = Graphor(max_retries=3, timeout=60.0)
 
-    # Check for empty results
-    result = client.sources.retrieve_chunks(query="...")
-    if not result.chunks:
-        print("No relevant chunks found")
+    try:
+        result = client.sources.retrieve_chunks(query="...")
+    except graphor.InternalServerError as e:
+        # The search could not run. This is not "nothing found".
+        print(f"Search failed (status {e.status_code}), try again later")
+    else:
+        codes = getattr(result, "codes", None) or []
+        if "search.nothing_indexed" in codes:
+            print("These sources hold no indexed text yet")
+        elif "search.incomplete" in codes:
+            print("There may be more; search fewer sources to be sure")
+        elif not result.chunks:
+            print("No relevant chunks found")
     ```
   </Tab>
   <Tab title="TypeScript">
@@ -1447,10 +1460,23 @@ Create custom Q&A systems with full control over:
       timeout: 60 * 1000, // 60 seconds (milliseconds)
     });
 
-    // Check for empty results
-    const result = await client.sources.retrieveChunks({ query: '...' });
-    if (!result.chunks || result.chunks.length === 0) {
-      console.log('No relevant chunks found');
+    try {
+      const result = await client.sources.retrieveChunks({ query: '...' });
+      const codes = (result as unknown as { codes?: string[] | null }).codes ?? [];
+      if (codes.includes('search.nothing_indexed')) {
+        console.log('These sources hold no indexed text yet');
+      } else if (codes.includes('search.incomplete')) {
+        console.log('There may be more; search fewer sources to be sure');
+      } else if (!result.chunks?.length) {
+        console.log('No relevant chunks found');
+      }
+    } catch (err) {
+      if (err instanceof Graphor.InternalServerError) {
+        // The search could not run. This is not "nothing found".
+        console.log(`Search failed (status ${err.status}), try again later`);
+      } else {
+        throw err;
+      }
     }
     ```
   </Tab>
@@ -1466,7 +1492,7 @@ Create custom Q&A systems with full control over:
 | `NotFoundError` | 404 | Specified file not found |
 | `UnprocessableEntityError` | 422 | `request.invalid`: an invalid folder, the top level as a folder, or `folders` with `file_names` |
 | `RateLimitError` | 429 | Too many requests, please retry after waiting |
-| `InternalServerError` | ≥500 | Server-side error (`503 service.unavailable`: the folder scope could not be read; retry) |
+| `InternalServerError` | ≥500 | Server-side error (`503 service.unavailable`: the search could not run, which does not mean that nothing was found, or the folder scope could not be read; retry) |
 | `APIConnectionError` | N/A | Network connectivity issues |
 | `APITimeoutError` | N/A | Request timed out |
 | `FolderScopeNotAppliedError` | N/A | `folders` was passed and the API did not apply the scope; the result is withheld |
@@ -1481,6 +1507,7 @@ A `folders` value that is not a list (Python: list or tuple) or an array (TypeSc
     
     **Solutions**:
     - Try a broader, more general query
+    - Look at `codes`: `search.nothing_indexed` means that the sources hold no indexed text
     - Verify files have been uploaded and processed
     - Remove `file_names` filter to search all documents
     - Check document processing status with `client.sources.list()`

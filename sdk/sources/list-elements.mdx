@@ -1128,7 +1128,7 @@ Compare element structure between documents:
 | `AuthenticationError` | 401 | Invalid or revoked API key |
 | `NotFoundError` | 404 | Source not found for the given file_id |
 | `RateLimitError` | 429 | Too many requests, please retry after waiting |
-| `InternalServerError` | ≥500 | Server-side error processing request |
+| `InternalServerError` | ≥500 | Server-side error (`503 service.unavailable`: the source could not be read, which does not mean that it does not exist; retry) |
 | `APIConnectionError` | N/A | Network connectivity issues |
 | `APITimeoutError` | N/A | Request timed out |
 
