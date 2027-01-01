@@ -45,7 +45,7 @@ The API token model is the primary mechanism through which the customer authenti
 
 **Tokens are per-project today.** Every API token created in the Graphor UI is bound at creation time to exactly one Project. A token created in Project A cannot read, write, or otherwise act on Project B; the verification middleware rejects the request before it reaches any handler.
 
-This per-project model is the customer's first-line isolation control. The customer-side best practice is to **provision one token per Project per integration** — do not share a single master token across multiple projects or environments, and do not reuse a development token in production. Each token can be revoked independently, has its own audit trail, and limits the blast radius of a leak.
+This per-project model is the customer's first-line isolation control. The customer-side best practice is to **provision one token per Project per integration** — do not share a single master token across multiple projects or environments, and do not reuse a development token in production. Each token can be revoked independently, shows when it was last used, and limits the blast radius of a leak.
 
 **Token format.** Every token is structured as `<prefix>_<identifier:12chars>_<secret:32chars>`. The identifier is indexed for O(1) lookup; the secret is stored only as a hash. The full token is shown to the customer exactly once at creation — Graphor cannot recover a lost token, only revoke and re-issue.
 
