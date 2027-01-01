@@ -108,6 +108,8 @@ curl -X POST "https://sources.graphorlm.com/prebuilt-rag" \
 | `query` | string | The original search query |
 | `chunks` | array | List of retrieved document chunks |
 | `total` | integer | Total number of chunks retrieved |
+| `message` | string \| null | A sentence that explains the result, when it needs one |
+| `codes` | string[] \| null | What a program should know about the result; `null` when there is nothing to say. See [Empty and incomplete results](#empty-and-incomplete-results). |
 | `folders` | string[] \| null | The folders the scope was resolved from (normalized); `null` when the request named no folder. See [Scope by folder](#scope-by-folder). |
 
 ### Chunk Object
@@ -158,6 +160,19 @@ Each chunk in the `chunks` array contains:
 }
 ```
 
+### Empty and incomplete results
+
+A search that could not run answers an error (usually `503`), never an empty list. An empty `chunks` list means that nothing was found. Two mistakes in a request also give an empty list, with `codes` at `null`: a `query` that is blank, and `file_names` that are of no source in the project.
+
+`codes` says what a list alone cannot:
+
+| Code | Meaning | What to do |
+|------|---------|------------|
+| `search.nothing_indexed` | The sources you searched hold no indexed text: they are still being processed, were ingested with `indexing: "none"`, or the `file_ids` are of no source in the project | Check their status with [List sources](/api-reference/sources/list); reprocess with `indexing: "full"` if needed |
+| `search.incomplete` | A search limited to some sources, or made while a source is being deleted, could not be completed. The chunks are good, and better or more ones may exist. The list can also be empty | Use the chunks; to be sure, try again or search fewer sources |
+
+New codes may be added, so ignore the ones you do not know.
+
 ### Error Responses
 
 | Status Code | Description |
@@ -168,7 +183,7 @@ Each chunk in the `chunks` array contains:
 | 404 | Not Found - Specified file not found |
 | 422 | `request.invalid`: an invalid folder, the top level as a folder, or `folders` together with `file_names` |
 | 500 | Internal Server Error |
-| 503 | `service.unavailable`: the folder scope could not be read; retry |
+| 503 | `service.unavailable`: the search could not run, which does not mean that nothing was found, or the folder scope could not be read; retry after the seconds in `Retry-After` |
 
 ## Usage Examples
 
@@ -187,6 +202,7 @@ headers = {
 response = requests.post(url, headers=headers, json={
     "query": "What are the key contract terms?"
 })
+response.raise_for_status()  # an error is not an empty result
 
 data = response.json()
 print(f"Found {data['total']} relevant chunks")
@@ -215,6 +231,7 @@ def retrieve_chunks(query, file_names=None):
         payload["file_names"] = file_names
     
     response = requests.post(url, headers=headers, json=payload)
+    response.raise_for_status()  # an error is not an empty result
     return response.json()
 
 # Step 2: Build context from chunks
@@ -265,7 +282,10 @@ async function retrieveChunks(query, fileNames = null) {
     },
     body: JSON.stringify(payload)
   });
-  
+
+  // An error is not an empty result
+  if (!response.ok) throw new Error(`Search failed: ${response.status} ${await response.text()}`);
+
   return response.json();
 }
 
@@ -298,7 +318,10 @@ async function retrieveChunks(query, fileNames = null) {
     },
     body: JSON.stringify(payload)
   });
-  
+
+  // An error is not an empty result
+  if (!response.ok) throw new Error(`Search failed: ${response.status} ${await response.text()}`);
+
   return response.json();
 }
 
